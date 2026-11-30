@@ -109,7 +109,7 @@
                     @forelse($virements as $v)
                         <tr>
                             <td>
-                                @if(!$v->isPaye())
+                                @if(!$v->isPaye())                                                                                                                                                                             
                                     <input type="checkbox" name="virement_ids[]" value="{{ $v->id }}" class="vir-check">
                                 @endif
                             </td>

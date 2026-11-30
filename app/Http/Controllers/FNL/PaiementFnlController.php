@@ -614,7 +614,7 @@ class PaiementFnlController extends Controller
             'poste_id' => ['required', 'integer', Rule::in($ciblesIds)],
             'mois' => 'required|integer|min:1|max:12',
             'annee' => 'required|integer|min:2020',
-            'retenue_fnl' => 'required|numeric|min:0',
+            'retenue_fnl' => 'required|numeric|gt:0',
             'reference_paiement' => 'nullable|string|max:255',
             'date_paiement' => 'nullable|date',
             'observation' => 'nullable|string',

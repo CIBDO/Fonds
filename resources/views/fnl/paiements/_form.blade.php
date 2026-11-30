@@ -52,13 +52,14 @@
     <div class="col-md-6">
         <label class="form-label">Retenue FNL <span class="text-danger">*</span></label>
         @php
-            $retenueBrute = str_replace(["\u{00A0}", ' '], '', (string) $valeur('retenue_fnl', 0));
+            $retenueRaw = $valeur('retenue_fnl', $paiement?->retenue_fnl);
+            $retenueBrute = str_replace(["\u{00A0}", ' '], '', (string) ($retenueRaw ?? ''));
             $retenueBrute = str_replace(',', '.', $retenueBrute);
-            $retenueAffichee = is_numeric($retenueBrute)
+            $retenueAffichee = ($retenueBrute !== '' && is_numeric($retenueBrute))
                 ? number_format((float) $retenueBrute, fmod((float) $retenueBrute, 1) == 0.0 ? 0 : 2, ',', ' ')
-                : $valeur('retenue_fnl', '');
+                : '';
         @endphp
-        <input type="text" name="retenue_fnl" id="retenue_fnl" class="form-control" inputmode="decimal" required value="{{ $retenueAffichee }}" autocomplete="off">
+        <input type="text" name="retenue_fnl" id="retenue_fnl" class="form-control" inputmode="decimal" required value="{{ $retenueAffichee }}" autocomplete="off" placeholder="Montant à saisir">
         <small class="text-body-secondary">Plusieurs paiements sont autorisés pour le même mois (virements partiels). L’état mensuel reconstitue le total.</small>
     </div>
     <div class="col-md-6">
@@ -82,7 +83,7 @@
 <script>
 (function () {
     const input = document.getElementById('retenue_fnl');
-    if (!input) return;
+    const form = input ? input.closest('form') : null;
 
     function formatMontant(valeur) {
         const brut = String(valeur).replace(/\s/g, '').replace(',', '.');
@@ -97,6 +98,19 @@
         }
         return negatif + groupe;
     }
+
+    // Empêche l'envoi involontaire via Entrée (le formulaire est souvent déjà « valide »
+    // avec mois/année préremplis — Entrée dans un champ déclenche le bouton submit).
+    if (form) {
+        form.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            if (tag === 'textarea') return;
+            e.preventDefault();
+        });
+    }
+
+    if (!input) return;
 
     input.addEventListener('input', function () {
         const debut = this.selectionStart;

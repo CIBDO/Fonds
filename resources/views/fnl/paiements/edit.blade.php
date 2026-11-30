@@ -26,7 +26,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('fnl.paiements.update', $paiement) }}" enctype="multipart/form-data">
+    <form method="POST" action="{{ route('fnl.paiements.update', $paiement) }}" enctype="multipart/form-data"
+          onsubmit="return confirm('Confirmer le renvoi de ce paiement FNL à l\'ACCD ?');">
         @csrf
         @method('PUT')
         @include('fnl.paiements._form', [

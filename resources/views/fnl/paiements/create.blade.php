@@ -20,7 +20,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('fnl.paiements.store') }}" enctype="multipart/form-data">
+    <form method="POST" action="{{ route('fnl.paiements.store') }}" enctype="multipart/form-data"
+          onsubmit="return confirm('Confirmer la soumission de ce paiement FNL à l\'ACCD ?');">
         @csrf
         @include('fnl.paiements._form', ['paiement' => null, 'poste' => $poste, 'cibles' => $cibles])
         <div class="d-flex justify-content-end mt-4">
