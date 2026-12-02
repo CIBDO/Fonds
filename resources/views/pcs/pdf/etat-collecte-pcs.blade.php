@@ -12,7 +12,7 @@
         body {
             font-family: Arial, sans-serif;
             margin: 0;
-            padding: 10px;
+            padding: 0;
             font-size: 9px;
             line-height: 1.2;
         }
@@ -82,19 +82,21 @@
             width: 100%;
             border-collapse: collapse;
             margin: 15px 0;
-            font-size: 8px;
+            font-size: 7px;
+            table-layout: fixed;
         }
 
         th, td {
             border: 1px solid #000;
-            padding: 4px;
+            padding: 2px 1px;
             text-align: center;
+            white-space: nowrap;
         }
 
         th {
             background-color: #f0f0f0;
             font-weight: bold;
-            font-size: 7px;
+            font-size: 6.5px;
         }
 
         .text-left {
@@ -172,20 +174,20 @@
     <table>
         <thead>
             <tr>
-                <th style="width: 20%;">POSTES</th>
-                <th style="width: 6%;">JAN</th>
-                <th style="width: 6%;">FÉV</th>
-                <th style="width: 6%;">MAR</th>
-                <th style="width: 6%;">AVR</th>
-                <th style="width: 6%;">MAI</th>
-                <th style="width: 6%;">JUN</th>
-                <th style="width: 6%;">JUL</th>
-                <th style="width: 6%;">AOÛ</th>
-                <th style="width: 6%;">SEP</th>
-                <th style="width: 6%;">OCT</th>
-                <th style="width: 6%;">NOV</th>
-                <th style="width: 6%;">DÉC</th>
-                <th style="width: 12%;">TOTAL COLLECTÉ</th>
+                <th style="width: 11%;">POSTES</th>
+                <th>JAN</th>
+                <th>FÉV</th>
+                <th>MAR</th>
+                <th>AVR</th>
+                <th>MAI</th>
+                <th>JUN</th>
+                <th>JUL</th>
+                <th>AOÛ</th>
+                <th>SEP</th>
+                <th>OCT</th>
+                <th>NOV</th>
+                <th>DÉC</th>
+                <th style="width: 9%;">TOTAL COLLECTÉ</th>
             </tr>
         </thead>
         <tbody>

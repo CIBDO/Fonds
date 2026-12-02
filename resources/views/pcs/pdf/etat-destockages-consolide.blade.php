@@ -12,7 +12,7 @@
         body {
             font-family: Arial, sans-serif;
             margin: 0;
-            padding: 10px;
+            padding: 0;
             font-size: 9px;
             line-height: 1.2;
         }
@@ -82,19 +82,21 @@
             width: 100%;
             border-collapse: collapse;
             margin: 15px 0;
-            font-size: 8px;
+            font-size: 7px;
+            table-layout: fixed;
         }
 
         th, td {
             border: 1px solid #000;
-            padding: 3px;
+            padding: 2px 1px;
             text-align: center;
+            white-space: nowrap;
         }
 
         th {
             background-color: #f0f0f0;
             font-weight: bold;
-            font-size: 7px;
+            font-size: 6.5px;
         }
 
         .text-left {
@@ -203,20 +205,20 @@
     <table>
         <thead>
             <tr>
-                <th style="width: 22%;">POSTES</th>
-                <th style="width: 6%;">JANVIER</th>
-                <th style="width: 6%;">FÉVRIER</th>
-                <th style="width: 6%;">MARS</th>
-                <th style="width: 6%;">AVRIL</th>
-                <th style="width: 6%;">MAI</th>
-                <th style="width: 6%;">JUIN</th>
-                <th style="width: 6%;">JUILLET</th>
-                <th style="width: 6%;">AOÛT</th>
-                <th style="width: 6%;">SEPTEMBRE</th>
-                <th style="width: 6%;">OCTOBRE</th>
-                <th style="width: 6%;">NOVEMBRE</th>
-                <th style="width: 6%;">DÉCEMBRE</th>
-                <th style="width: 10%;">TOTAL GÉNÉRAL</th>
+                <th style="width: 11%;">POSTES</th>
+                <th>JAN</th>
+                <th>FÉV</th>
+                <th>MAR</th>
+                <th>AVR</th>
+                <th>MAI</th>
+                <th>JUN</th>
+                <th>JUL</th>
+                <th>AOÛ</th>
+                <th>SEP</th>
+                <th>OCT</th>
+                <th>NOV</th>
+                <th>DÉC</th>
+                <th style="width: 9%;">TOTAL GÉNÉRAL</th>
             </tr>
         </thead>
         <tbody>

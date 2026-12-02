@@ -65,6 +65,7 @@
                         </th>
                         <th><i class="icon-base ti tabler-building me-1"></i>Entité</th>
                         <th class="text-end"><i class="icon-base ti tabler-arrow-up me-1"></i>Collecté</th>
+                        <th class="text-end"><i class="icon-base ti tabler-building-bank me-1"></i>Reversé</th>
                         <th class="text-end"><i class="icon-base ti tabler-arrow-down me-1"></i>Déjà Règlement</th>
                         <th class="text-end"><i class="icon-base ti tabler-scale me-1"></i>Disponible</th>
                         <th class="text-end"><i class="icon-base ti tabler-currency-franc me-1"></i>Montant à Règlement</th>
@@ -89,6 +90,12 @@
                             </td>
                             <td class="text-end text-success fw-medium">
                                 {{ number_format($collecte['montant_collecte'], 0, ',', ' ') }} FCFA
+                            </td>
+                            <td class="text-end text-info fw-medium">
+                                {{ number_format($collecte['montant_reverse'], 0, ',', ' ') }} FCFA
+                                @if($collecte['reversement_par_acct'])
+                                    <br><small class="text-body-secondary">Constaté au règlement (ACCD)</small>
+                                @endif
                             </td>
                             <td class="text-end text-warning fw-medium">
                                 {{ number_format($collecte['montant_deja_destocke'], 0, ',', ' ') }} FCFA
@@ -125,13 +132,16 @@
                                 {{ number_format($collecte['montant_collecte'], 0, ',', ' ') }} FCFA
                             </td>
                             <td class="text-end text-body-secondary">
+                                {{ number_format($collecte['montant_reverse'], 0, ',', ' ') }} FCFA
+                            </td>
+                            <td class="text-end text-body-secondary">
                                 {{ number_format($collecte['montant_deja_destocke'], 0, ',', ' ') }} FCFA
                             </td>
                             <td class="text-end text-body-secondary">
                                 {{ number_format($collecte['solde_disponible'], 0, ',', ' ') }} FCFA
                             </td>
                             <td class="text-center">
-                                <span class="badge bg-label-secondary">Solde épuisé</span>
+                                <span class="badge bg-label-secondary">{{ $collecte['montant_reverse'] <= 0 && !$collecte['reversement_par_acct'] ? 'Non reversé' : 'Solde épuisé' }}</span>
                             </td>
                         </tr>
                         @endif
@@ -139,7 +149,7 @@
                 </tbody>
                 <tfoot class="table-light">
                     <tr>
-                        <th colspan="5" class="text-end">TOTAL À RÈGLEMENT:</th>
+                        <th colspan="6" class="text-end">TOTAL À RÈGLEMENT:</th>
                         <th class="text-end">
                             <span id="totalDestockage" class="fw-bold text-danger fs-5">0 FCFA</span>
                         </th>

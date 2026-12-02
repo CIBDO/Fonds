@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use App\Services\ReversementPcsService;
 
 class DeclarationPcs extends Model
 {
@@ -40,6 +42,61 @@ class DeclarationPcs extends Model
         'date_soumission' => 'datetime',
         'date_validation' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Garde-fou : une déclaration ne peut pas passer sous le montant déjà réglé (déstocké) par l'ACCD.
+        static::saving(function (DeclarationPcs $declaration) {
+            if (!$declaration->exists || !$declaration->isDirty([
+                'poste_id', 'bureau_douane_id', 'programme', 'mois', 'annee',
+                'montant_recouvrement', 'montant_reversement',
+            ])) {
+                return;
+            }
+
+            $posteId = $declaration->getOriginal('poste_id');
+            $bureauId = $declaration->getOriginal('bureau_douane_id');
+
+            $destocke = ReversementPcsService::montantDestocke(
+                $posteId ? (int) $posteId : null,
+                $bureauId ? (int) $bureauId : null,
+                (string) $declaration->getOriginal('programme'),
+                (int) $declaration->getOriginal('mois'),
+                (int) $declaration->getOriginal('annee')
+            );
+
+            if ($destocke <= 0) {
+                return;
+            }
+
+            $fmt = number_format($destocke, 0, ',', ' ');
+
+            if ($declaration->isDirty(['poste_id', 'bureau_douane_id', 'programme', 'mois', 'annee'])) {
+                throw ValidationException::withMessages([
+                    'mois' => "Modification impossible : un règlement de {$fmt} FCFA est déjà enregistré pour cette période et ce programme.",
+                ]);
+            }
+
+            if ((float) $declaration->montant_recouvrement < $destocke) {
+                throw ValidationException::withMessages([
+                    'montant_recouvrement' => "Le recouvrement ne peut pas être inférieur au montant déjà réglé ({$fmt} FCFA).",
+                ]);
+            }
+
+            if ((float) $declaration->montant_reversement < $destocke) {
+                if ($posteId && ReversementPcsService::estReverseParAcct((int) $posteId)) {
+                    // L'ACCD reverse à la place du poste : le reversement ne peut pas passer sous le règlement.
+                    $declaration->montant_reversement = $destocke;
+
+                    return;
+                }
+
+                throw ValidationException::withMessages([
+                    'montant_reversement' => "Le reversement ne peut pas être inférieur au montant déjà réglé par l'ACCD ({$fmt} FCFA).",
+                ]);
+            }
+        });
+    }
 
     /**
      * Relation avec le poste (pour postes normaux)

@@ -212,7 +212,10 @@ class PosteController extends Controller
             ],
             'intitule_officiel' => 'nullable|string|max:255',
             'region' => 'nullable|string|max:255',
+            'reversement_par_acct' => 'nullable|boolean',
         ]);
+
+        $validated['reversement_par_acct'] = $request->boolean('reversement_par_acct');
 
         if ($validated['type'] === Poste::TYPE_SUPERIEUR) {
             $validated['parent_id'] = null;

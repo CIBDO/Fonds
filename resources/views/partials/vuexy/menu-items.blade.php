@@ -255,7 +255,7 @@
                     <a href="{{ route('pcs.autres-demandes.index') }}" class="menu-link"><div>Autres Demandes</div></a>
                 </li>
                 <li class="menu-item {{ request()->routeIs('pcs.autres-demandes.statistiques') ? 'active' : '' }}">
-                    <a href="{{ route('pcs.autres-demandes.statistiques') }}" class="menu-link"><div>Statistiques PCS</div></a>
+                    <a href="{{ route('pcs.autres-demandes.statistiques') }}" class="menu-link"><div>Statistiques Autres Demandes</div></a>
                 </li>
                 <li class="menu-item {{ request()->routeIs('pcs.destockages.create') ? 'active' : '' }}">
                     <a href="{{ route('pcs.destockages.create') }}" class="menu-link"><div>Nouveau Règlement</div></a>

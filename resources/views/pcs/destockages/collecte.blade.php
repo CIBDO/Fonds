@@ -79,6 +79,7 @@
                 <tr>
                     <th><i class="icon-base ti tabler-building me-1"></i>Entité</th>
                     <th class="text-end"><i class="icon-base ti tabler-arrow-up me-1"></i>Montant Collecté</th>
+                    <th class="text-end"><i class="icon-base ti tabler-building-bank me-1"></i>Reversé</th>
                     <th class="text-end"><i class="icon-base ti tabler-arrow-down me-1"></i>Déjà Règlement</th>
                     <th class="text-end"><i class="icon-base ti tabler-scale me-1"></i>Solde Disponible</th>
                     <th class="text-center" width="80">Actions</th>
@@ -87,12 +88,14 @@
             <tbody>
                 @php
                     $totalCollecte = 0;
+                    $totalReverse = 0;
                     $totalDejaDestocke = 0;
                     $totalDisponible = 0;
                 @endphp
                 @foreach($collectesParPoste as $collecte)
                     @php
                         $totalCollecte += $collecte['montant_collecte'];
+                        $totalReverse += $collecte['montant_reverse'];
                         $totalDejaDestocke += $collecte['montant_deja_destocke'];
                         $totalDisponible += $collecte['solde_disponible'];
                     @endphp
@@ -105,6 +108,12 @@
                         </td>
                         <td class="text-end fw-medium text-success">
                             {{ number_format($collecte['montant_collecte'], 0, ',', ' ') }} FCFA
+                        </td>
+                        <td class="text-end fw-medium text-info">
+                            {{ number_format($collecte['montant_reverse'], 0, ',', ' ') }} FCFA
+                            @if($collecte['reversement_par_acct'])
+                                <br><small class="text-body-secondary">Reversé par l'ACCD au règlement</small>
+                            @endif
                         </td>
                         <td class="text-end fw-medium text-warning">
                             {{ number_format($collecte['montant_deja_destocke'], 0, ',', ' ') }} FCFA
@@ -131,6 +140,7 @@
                 <tr>
                     <th>TOTAUX</th>
                     <th class="text-end text-success">{{ number_format($totalCollecte, 0, ',', ' ') }} FCFA</th>
+                    <th class="text-end text-info">{{ number_format($totalReverse, 0, ',', ' ') }} FCFA</th>
                     <th class="text-end text-warning">{{ number_format($totalDejaDestocke, 0, ',', ' ') }} FCFA</th>
                     <th class="text-end text-success">{{ number_format($totalDisponible, 0, ',', ' ') }} FCFA</th>
                     <th></th>

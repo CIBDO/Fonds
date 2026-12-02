@@ -47,6 +47,17 @@
                         <input type="text" name="region" id="region{{ $poste->id }}" class="form-control"
                                value="{{ old('region', $poste->region) }}">
                     </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input type="hidden" name="reversement_par_acct" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="reversement_par_acct"
+                                   id="reversement_par_acct{{ $poste->id }}" value="1"
+                                   {{ old('reversement_par_acct', $poste->reversement_par_acct) ? 'checked' : '' }}>
+                            <label class="form-check-label" for="reversement_par_acct{{ $poste->id }}">
+                                Reversement PCS effectué par l'ACCD (le règlement vaut reversement)
+                            </label>
+                        </div>
+                    </div>
                     <div class="d-flex justify-content-end gap-2">
                         <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Annuler</button>
                         <button type="submit" class="btn btn-primary">

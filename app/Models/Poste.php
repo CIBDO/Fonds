@@ -20,8 +20,13 @@ class Poste extends Model
         'parent_id',
         'intitule_officiel',
         'region',
+        'reversement_par_acct',
         'created_at',
         'updated_at',
+    ];
+
+    protected $casts = [
+        'reversement_par_acct' => 'boolean',
     ];
 
     public function demandesFonds()

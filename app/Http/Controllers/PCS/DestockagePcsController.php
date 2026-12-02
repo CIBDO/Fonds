@@ -8,6 +8,7 @@ use App\Models\DestockagePcsPoste;
 use App\Models\DeclarationPcs;
 use App\Models\Poste;
 use App\Models\BureauDouane;
+use App\Services\ReversementPcsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,71 @@ class DestockagePcsController extends Controller
     }
 
     /**
+     * Collecte, reversement, règlements déjà effectués et solde disponible par entité (poste/bureau).
+     *
+     * Le solde disponible est limité au montant REVERSÉ (le règlement ne peut pas dépasser ce qui
+     * a été reversé). Exception : pour un poste "reversement par l'ACCD" (ex. RGF), la base est
+     * le montant collecté, le reversement étant constaté au moment du règlement.
+     */
+    private function collectesPourPeriode(string $programme, $mois, $annee): array
+    {
+        $declarations = DeclarationPcs::where('statut', 'valide')
+            ->where('programme', $programme)
+            ->where('mois', $mois)
+            ->where('annee', $annee)
+            ->with(['poste', 'bureauDouane'])
+            ->get();
+
+        $collectes = [];
+
+        foreach ($declarations as $declaration) {
+            $entiteId = $declaration->poste_id ?? 'bureau_' . $declaration->bureau_douane_id;
+
+            if (!isset($collectes[$entiteId])) {
+                $collectes[$entiteId] = [
+                    'id' => $entiteId,
+                    'nom' => $declaration->poste_id
+                        ? ($declaration->poste->nom ?? 'N/A')
+                        : ($declaration->bureauDouane->libelle ?? 'N/A'),
+                    'type' => $declaration->poste_id ? 'poste' : 'bureau',
+                    'poste_id' => $declaration->poste_id,
+                    'bureau_douane_id' => $declaration->bureau_douane_id,
+                    'reversement_par_acct' => $declaration->poste_id
+                        ? (bool) ($declaration->poste->reversement_par_acct ?? false)
+                        : false,
+                    'montant_collecte' => 0,
+                    'montant_reverse' => 0,
+                    'montant_deja_destocke' => 0,
+                    'solde_disponible' => 0,
+                ];
+            }
+
+            $collectes[$entiteId]['montant_collecte'] += $declaration->montant_recouvrement;
+            $collectes[$entiteId]['montant_reverse'] += $declaration->montant_reversement;
+        }
+
+        foreach ($collectes as &$collecte) {
+            $dejaDestocke = ReversementPcsService::montantDestocke(
+                $collecte['poste_id'] ? (int) $collecte['poste_id'] : null,
+                $collecte['bureau_douane_id'] ? (int) $collecte['bureau_douane_id'] : null,
+                $programme,
+                (int) $mois,
+                (int) $annee
+            );
+
+            $base = $collecte['reversement_par_acct']
+                ? $collecte['montant_collecte']
+                : $collecte['montant_reverse'];
+
+            $collecte['montant_deja_destocke'] = $dejaDestocke;
+            $collecte['solde_disponible'] = max(0, $base - $dejaDestocke);
+        }
+        unset($collecte);
+
+        return $collectes;
+    }
+
+    /**
      * Vue de collecte - Afficher les fonds collectés par poste
      */
     public function collecte(Request $request)
@@ -55,67 +121,7 @@ class DestockagePcsController extends Controller
         $mois = $request->get('mois', date('n'));
         $annee = $request->get('annee', date('Y'));
 
-        // Récupérer toutes les déclarations validées pour cette période et ce programme
-        $declarations = DeclarationPcs::where('statut', 'valide')
-            ->where('programme', $programme)
-            ->where('mois', $mois)
-            ->where('annee', $annee)
-            ->with(['poste', 'bureauDouane'])
-            ->get();
-
-        // Organiser les données par poste/bureau
-        $collectesParPoste = [];
-
-        foreach ($declarations as $declaration) {
-            $entiteId = $declaration->poste_id ?? 'bureau_' . $declaration->bureau_douane_id;
-            $nomEntite = $declaration->poste_id
-                ? ($declaration->poste->nom ?? 'N/A')
-                : ($declaration->bureauDouane->libelle ?? 'N/A');
-            $typeEntite = $declaration->poste_id ? 'poste' : 'bureau';
-
-            if (!isset($collectesParPoste[$entiteId])) {
-                $collectesParPoste[$entiteId] = [
-                    'id' => $entiteId,
-                    'nom' => $nomEntite,
-                    'type' => $typeEntite,
-                    'poste_id' => $declaration->poste_id,
-                    'bureau_douane_id' => $declaration->bureau_douane_id,
-                    'montant_collecte' => 0,
-                    'montant_deja_destocke' => 0,
-                    'solde_disponible' => 0,
-                ];
-            }
-
-            $collectesParPoste[$entiteId]['montant_collecte'] += $declaration->montant_recouvrement;
-        }
-
-        // Calculer les montants déjà déstockés pour chaque poste
-        foreach ($collectesParPoste as $entiteId => &$collecte) {
-            $dejaDestocke = 0;
-
-            if ($collecte['type'] === 'poste') {
-                $dejaDestocke = DestockagePcsPoste::where('poste_id', $collecte['poste_id'])
-                    ->whereHas('destockage', function ($q) use ($programme, $mois, $annee) {
-                        $q->where('programme', $programme)
-                          ->where('periode_mois', $mois)
-                          ->where('periode_annee', $annee)
-                          ->where('statut', 'valide');
-                    })
-                    ->sum('montant_destocke');
-            } else {
-                $dejaDestocke = DestockagePcsPoste::where('bureau_douane_id', $collecte['bureau_douane_id'])
-                    ->whereHas('destockage', function ($q) use ($programme, $mois, $annee) {
-                        $q->where('programme', $programme)
-                          ->where('periode_mois', $mois)
-                          ->where('periode_annee', $annee)
-                          ->where('statut', 'valide');
-                    })
-                    ->sum('montant_destocke');
-            }
-
-            $collecte['montant_deja_destocke'] = $dejaDestocke;
-            $collecte['solde_disponible'] = $collecte['montant_collecte'] - $dejaDestocke;
-        }
+        $collectesParPoste = $this->collectesPourPeriode($programme, $mois, $annee);
 
         // Trier par nom
         usort($collectesParPoste, function ($a, $b) {
@@ -150,65 +156,7 @@ class DestockagePcsController extends Controller
         $mois = $request->get('mois', date('n'));
         $annee = $request->get('annee', date('Y'));
 
-        // Récupérer les données de collecte (même logique que collecte)
-        $declarations = DeclarationPcs::where('statut', 'valide')
-            ->where('programme', $programme)
-            ->where('mois', $mois)
-            ->where('annee', $annee)
-            ->with(['poste', 'bureauDouane'])
-            ->get();
-
-        $collectesParPoste = [];
-
-        foreach ($declarations as $declaration) {
-            $entiteId = $declaration->poste_id ?? 'bureau_' . $declaration->bureau_douane_id;
-            $nomEntite = $declaration->poste_id
-                ? ($declaration->poste->nom ?? 'N/A')
-                : ($declaration->bureauDouane->libelle ?? 'N/A');
-            $typeEntite = $declaration->poste_id ? 'poste' : 'bureau';
-
-            if (!isset($collectesParPoste[$entiteId])) {
-                $collectesParPoste[$entiteId] = [
-                    'id' => $entiteId,
-                    'nom' => $nomEntite,
-                    'type' => $typeEntite,
-                    'poste_id' => $declaration->poste_id,
-                    'bureau_douane_id' => $declaration->bureau_douane_id,
-                    'montant_collecte' => 0,
-                    'montant_deja_destocke' => 0,
-                    'solde_disponible' => 0,
-                ];
-            }
-
-            $collectesParPoste[$entiteId]['montant_collecte'] += $declaration->montant_recouvrement;
-        }
-
-        foreach ($collectesParPoste as $entiteId => &$collecte) {
-            $dejaDestocke = 0;
-
-            if ($collecte['type'] === 'poste') {
-                $dejaDestocke = DestockagePcsPoste::where('poste_id', $collecte['poste_id'])
-                    ->whereHas('destockage', function ($q) use ($programme, $mois, $annee) {
-                        $q->where('programme', $programme)
-                          ->where('periode_mois', $mois)
-                          ->where('periode_annee', $annee)
-                          ->where('statut', 'valide');
-                    })
-                    ->sum('montant_destocke');
-            } else {
-                $dejaDestocke = DestockagePcsPoste::where('bureau_douane_id', $collecte['bureau_douane_id'])
-                    ->whereHas('destockage', function ($q) use ($programme, $mois, $annee) {
-                        $q->where('programme', $programme)
-                          ->where('periode_mois', $mois)
-                          ->where('periode_annee', $annee)
-                          ->where('statut', 'valide');
-                    })
-                    ->sum('montant_destocke');
-            }
-
-            $collecte['montant_deja_destocke'] = $dejaDestocke;
-            $collecte['solde_disponible'] = $collecte['montant_collecte'] - $dejaDestocke;
-        }
+        $collectesParPoste = $this->collectesPourPeriode($programme, $mois, $annee);
 
         usort($collectesParPoste, function ($a, $b) {
             return strcmp($a['nom'], $b['nom']);
@@ -301,52 +249,44 @@ class DestockagePcsController extends Controller
                     $bureauId = null;
                 }
 
-                // Récupérer le montant collecté et déjà déstocké
-                $montantCollecte = 0;
-                if ($posteId) {
-                    $montantCollecte = DeclarationPcs::where('statut', 'valide')
-                        ->where('programme', $validated['programme'])
-                        ->where('mois', $validated['periode_mois'])
-                        ->where('annee', $validated['periode_annee'])
-                        ->where('poste_id', $posteId)
-                        ->sum('montant_recouvrement');
-                } else {
-                    $montantCollecte = DeclarationPcs::where('statut', 'valide')
-                        ->where('programme', $validated['programme'])
-                        ->where('mois', $validated['periode_mois'])
-                        ->where('annee', $validated['periode_annee'])
-                        ->where('bureau_douane_id', $bureauId)
-                        ->sum('montant_recouvrement');
-                }
+                // Collecte, reversement et règlements déjà effectués pour cette entité
+                $declarationsEntite = DeclarationPcs::where('statut', 'valide')
+                    ->where('programme', $validated['programme'])
+                    ->where('mois', $validated['periode_mois'])
+                    ->where('annee', $validated['periode_annee'])
+                    ->when(
+                        $posteId,
+                        fn ($q) => $q->where('poste_id', $posteId),
+                        fn ($q) => $q->where('bureau_douane_id', $bureauId)
+                    );
 
-                // Calculer le montant déjà déstocké avant ce déstockage
-                $dejaDestocke = 0;
-                if ($posteId) {
-                    $dejaDestocke = DestockagePcsPoste::where('poste_id', $posteId)
-                        ->whereHas('destockage', function ($q) use ($validated) {
-                            $q->where('programme', $validated['programme'])
-                              ->where('periode_mois', $validated['periode_mois'])
-                              ->where('periode_annee', $validated['periode_annee'])
-                              ->where('statut', 'valide');
-                        })
-                        ->sum('montant_destocke');
-                } else {
-                    $dejaDestocke = DestockagePcsPoste::where('bureau_douane_id', $bureauId)
-                        ->whereHas('destockage', function ($q) use ($validated) {
-                            $q->where('programme', $validated['programme'])
-                              ->where('periode_mois', $validated['periode_mois'])
-                              ->where('periode_annee', $validated['periode_annee'])
-                              ->where('statut', 'valide');
-                        })
-                        ->sum('montant_destocke');
-                }
+                $montantCollecte = (float) (clone $declarationsEntite)->sum('montant_recouvrement');
+                $montantReverse = (float) (clone $declarationsEntite)->sum('montant_reversement');
+                $montantDestocke = (float) $montantDestocke;
 
-                $soldeAvant = $montantCollecte - $dejaDestocke;
-                $soldeApres = $soldeAvant - $montantDestocke;
+                $dejaDestocke = ReversementPcsService::montantDestocke(
+                    $posteId ? (int) $posteId : null,
+                    $bureauId ? (int) $bureauId : null,
+                    $validated['programme'],
+                    (int) $validated['periode_mois'],
+                    (int) $validated['periode_annee']
+                );
+
+                // Base du règlement : le montant REVERSÉ. Exception : poste dont l'ACCD effectue
+                // le reversement (ex. RGF) -> base = collecté, le reversement est constaté ci-dessous.
+                $reverseParAcct = $posteId && ReversementPcsService::estReverseParAcct((int) $posteId);
+                $baseReglement = $reverseParAcct ? $montantCollecte : $montantReverse;
+
+                $soldeAvant = round($baseReglement - $dejaDestocke, 2);
+                $soldeApres = round($soldeAvant - $montantDestocke, 2);
 
                 // Vérifier que le montant à déstocker ne dépasse pas le disponible
-                if ($montantDestocke > $soldeAvant) {
-                    throw new \Exception("Le montant à déstocker ({$montantDestocke}) dépasse le solde disponible ({$soldeAvant}) pour cette entité.");
+                if (round($montantDestocke, 2) > $soldeAvant) {
+                    $nomEntite = $posteId
+                        ? (Poste::find($posteId)->nom ?? 'N/A')
+                        : (BureauDouane::find($bureauId)->libelle ?? 'N/A');
+                    $motif = $reverseParAcct ? 'collecté' : 'reversé';
+                    throw new \Exception("{$nomEntite} : le montant à déstocker (" . number_format($montantDestocke, 0, ',', ' ') . " FCFA) dépasse le solde disponible (" . number_format(max($soldeAvant, 0), 0, ',', ' ') . " FCFA) calculé sur le montant {$motif}. Un règlement ne peut pas dépasser le montant reversé.");
                 }
 
                 DestockagePcsPoste::create([
@@ -358,6 +298,16 @@ class DestockagePcsController extends Controller
                     'solde_avant' => $soldeAvant,
                     'solde_apres' => $soldeApres,
                 ]);
+
+                // Poste dont l'ACCD reverse à sa place (ex. RGF) : le règlement constate le reversement
+                if ($reverseParAcct) {
+                    ReversementPcsService::aligner(
+                        (int) $posteId,
+                        $validated['programme'],
+                        (int) $validated['periode_mois'],
+                        (int) $validated['periode_annee']
+                    );
+                }
             }
 
             DB::commit();
