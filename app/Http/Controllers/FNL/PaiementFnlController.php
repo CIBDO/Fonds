@@ -750,6 +750,7 @@ class PaiementFnlController extends Controller
         ) as $ligne) {
             $lignes[] = $ligne;
         }
+        $lignesTr = $lignes;
 
         $lignesRp = [];
         foreach ($posteSuperieur->recettesPerceptions as $rp) {
@@ -763,6 +764,9 @@ class PaiementFnlController extends Controller
             }
         }
 
+        // Sous-totaux par mois : TR puis RP (même s'il n'y a qu'un seul bloc)
+        $lignes = $this->avecSousTotauxParMois($lignesTr, 'TR');
+
         if ($lignesRp !== []) {
             $lignes[] = [
                 'type' => 'section',
@@ -775,12 +779,67 @@ class PaiementFnlController extends Controller
                 'paiements' => collect(),
                 'poste_id' => null,
             ];
-            foreach ($lignesRp as $ligne) {
+            foreach ($this->avecSousTotauxParMois($lignesRp, 'RP') as $ligne) {
                 $lignes[] = $ligne;
             }
         }
 
         return $lignes;
+    }
+
+    /**
+     * Trie les lignes par période (année, mois) et insère un sous-total après chaque mois.
+     *
+     * @param  array<int, array<string, mixed>>  $lignesDetail
+     * @return array<int, array<string, mixed>>
+     */
+    private function avecSousTotauxParMois(array $lignesDetail, string $prefixe): array
+    {
+        if ($lignesDetail === []) {
+            return [];
+        }
+
+        // usort est stable (PHP 8) : l'ordre par date de paiement est conservé dans chaque mois
+        usort($lignesDetail, fn ($a, $b) => [($a['annee'] ?? 0), ($a['mois'] ?? 0)] <=> [($b['annee'] ?? 0), ($b['mois'] ?? 0)]);
+
+        $groupes = collect($lignesDetail)
+            ->groupBy(fn ($l) => ($l['annee'] ?? 0).'-'.str_pad((string) ($l['mois'] ?? 0), 2, '0', STR_PAD_LEFT));
+
+        $resultat = [];
+        foreach ($groupes as $groupe) {
+            $groupe = $groupe->values()->all();
+            foreach ($groupe as $ligne) {
+                $resultat[] = $ligne;
+            }
+            $resultat[] = $this->ligneSousTotal(
+                'Sous-total '.$prefixe.' — '.($groupe[0]['periode'] ?? ''),
+                $groupe
+            );
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Ligne de sous-total (TR ou RP) insérée dans l'état pour faciliter la lecture.
+     *
+     * @param  array<int, array<string, mixed>>  $lignesDetail
+     * @return array<string, mixed>
+     */
+    private function ligneSousTotal(string $libelle, array $lignesDetail): array
+    {
+        return [
+            'type' => 'soustotal',
+            'libelle' => $libelle,
+            'montant' => (float) collect($lignesDetail)->sum(fn ($l) => (float) ($l['montant'] ?? 0)),
+            'reference' => '',
+            'observation' => '',
+            'statut_libelle' => '',
+            'nb_virements' => 0,
+            'paiement' => null,
+            'paiements' => collect(),
+            'poste_id' => null,
+        ];
     }
 
     private function construireLignesEtatRp(Poste $rp, $paiements, bool $afficherPeriode = false): array
@@ -792,7 +851,10 @@ class PaiementFnlController extends Controller
             $paiementsRp = collect($paiements)->values();
         }
 
-        return $this->lignesEtatDetaillees($rp->libelleAffiche(), $paiementsRp, (int) $rp->id, $afficherPeriode);
+        return $this->avecSousTotauxParMois(
+            $this->lignesEtatDetaillees($rp->libelleAffiche(), $paiementsRp, (int) $rp->id, $afficherPeriode),
+            'RP'
+        );
     }
 
     /**
@@ -843,6 +905,14 @@ class PaiementFnlController extends Controller
             foreach ($lignesPoste as $ligne) {
                 $lignes[] = $ligne;
             }
+
+            // Sous-total général du poste (TR + RP), hors sous-totaux mensuels
+            $sousTotalPoste = $this->ligneSousTotal(
+                'Sous-total général — '.$racine->libelleAffiche(),
+                array_filter($lignesPoste, fn ($l) => ($l['type'] ?? '') === 'ligne')
+            );
+            $sousTotalPoste['general'] = true;
+            $lignes[] = $sousTotalPoste;
         }
 
         return $lignes;
@@ -876,6 +946,8 @@ class PaiementFnlController extends Controller
                 'reference' => $this->formaterReference($paiement),
                 'observation' => trim((string) ($paiement->observation ?? '')),
                 'periode' => $periode,
+                'mois' => (int) $paiement->mois,
+                'annee' => (int) $paiement->annee,
                 'statut' => $paiement->statut,
                 'statut_libelle' => $paiement->statut === 'valide' ? 'Validé' : 'Soumis',
                 'nb_virements' => 1,

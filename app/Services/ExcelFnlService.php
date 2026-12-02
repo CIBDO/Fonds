@@ -78,6 +78,17 @@ class ExcelFnlService
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setARGB('FFCFE8F3');
                 $sheet->getStyle("A{$r}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            } elseif (($ligne['type'] ?? '') === 'soustotal') {
+                $valeurs = [(string) $ligne['libelle'], (float) ($ligne['montant'] ?? 0), '', ''];
+                if ($avecStatut) {
+                    $valeurs[] = '';
+                }
+                $sheet->fromArray([$valeurs], null, "A{$r}");
+                $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
+                $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFill()
+                    ->setFillType(Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB(!empty($ligne['general']) ? 'FFD9E2EC' : 'FFEEF3F7');
+                $sheet->getStyle("B{$r}")->getNumberFormat()->setFormatCode('#,##0');
             } else {
                 $valeurs = [
                     (string) $ligne['libelle'],

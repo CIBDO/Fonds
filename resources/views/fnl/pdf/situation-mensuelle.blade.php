@@ -123,6 +123,15 @@
             font-weight: bold;
         }
 
+        .soustotal-row td {
+            background-color: #eef3f7;
+            font-weight: bold;
+        }
+
+        .soustotal-general td {
+            background-color: #d9e2ec;
+        }
+
         .sous-total-row td {
             font-style: italic;
         }
@@ -208,6 +217,16 @@
                     <tr class="section-row">
                         <td colspan="{{ $colspan }}">{{ $ligne['libelle'] }}</td>
                     </tr>
+                @elseif(($ligne['type'] ?? '') === 'soustotal')
+                    <tr class="soustotal-row {{ !empty($ligne['general']) ? 'soustotal-general' : '' }}">
+                        <td class="text-left">{{ $ligne['libelle'] }}</td>
+                        <td class="text-center">{{ number_format((float) $ligne['montant'], 0, ',', ' ') }}</td>
+                        <td></td>
+                        <td></td>
+                        @if(!empty($afficherStatut))
+                            <td></td>
+                        @endif
+                    </tr>
                 @else
                     <tr>
                         <td class="text-left">{{ $ligne['libelle'] }}</td>
@@ -258,11 +277,11 @@
 
     <div class="signature-block">
         <div class="date-signature">
-            {{ $posteNom ?? '' }}, le {{ \Carbon\Carbon::now()->format('d/m/Y') }}
+            {{ !empty($estGlobal) ? 'Bamako' : ($posteNom ?? '') }}, le {{ \Carbon\Carbon::now()->format('d/m/Y') }}
         </div>
         <div class="agent-signature">
             @if(!empty($estGlobal))
-                L'Agent Comptable Central du Trésor
+                L'Agent Comptable Central des Dépôts
             @else
                 Le Responsable du Poste comptable
             @endif

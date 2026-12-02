@@ -69,6 +69,12 @@
                         <tr class="table-info">
                             <td colspan="{{ $colspan }}" class="fw-semibold text-center">{{ $ligne['libelle'] }}</td>
                         </tr>
+                    @elseif(($ligne['type'] ?? '') === 'soustotal')
+                        <tr class="{{ !empty($ligne['general']) ? 'table-secondary' : 'table-light' }} fw-semibold">
+                            <td>{{ $ligne['libelle'] }}</td>
+                            <td class="text-center">{{ number_format((float) $ligne['montant'], 0, ',', ' ') }}</td>
+                            <td colspan="{{ $colspan - 2 }}"></td>
+                        </tr>
                     @else
                         @php $paiementLigne = $ligne['paiement'] ?? null; @endphp
                         <tr>
