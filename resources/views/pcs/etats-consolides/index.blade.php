@@ -7,68 +7,32 @@
 <div class="row g-4">
             <div class="col-12 mb-4">
                 <x-vuexy.card title="Type d'état à générer" icon="tabler-file-text">
-                        <div class="row g-4">
+                    @php
+                        $typesEtat = [
+                            ['key' => 'recouvrements',   'titre' => 'Recouvrements',   'desc' => 'État des recouvrements PCS par poste et par mois',      'icon' => 'tabler-coins',            'couleur' => 'text-success'],
+                            ['key' => 'reversements',    'titre' => 'Reversements',    'desc' => 'État des reversements PCS par poste et par mois',       'icon' => 'tabler-arrows-exchange',  'couleur' => 'text-primary'],
+                            ['key' => 'uemoa-aes',       'titre' => 'États UEMOA/AES', 'desc' => 'Situation mensuelle des liquidations UEMOA et AES',     'icon' => 'tabler-world',            'couleur' => 'text-info'],
+                            ['key' => 'autres-demandes', 'titre' => 'Autres demandes', 'desc' => 'État des autres demandes financières',                 'icon' => 'tabler-folder-open',      'couleur' => 'text-warning'],
+                            ['key' => 'trie',            'titre' => 'États TRIE',      'desc' => 'États et rapports TRIE/CCIM',                           'icon' => 'tabler-report-analytics', 'couleur' => 'text-secondary'],
+                        ];
+                    @endphp
+                    <div class="row g-3">
+                        @foreach($typesEtat as $t)
                             <div class="col-lg-4 col-md-6">
-                                <div class="form-check card-type-selector" onclick="selectTypeEtat('recouvrements')">
-                                    <input class="form-check-input" type="radio" name="type_etat" id="type_recouvrements" value="recouvrements">
-                                    <label class="form-check-label" for="type_recouvrements">
-                                        <div class="type-card">
-                                            <i class="icon-base ti tabler-coins icon-48px text-success mb-3"></i>
-                                            <h5>Recouvrements</h5>
-                                            <p class="text-body-secondary">État des recouvrements PCS par poste et mois</p>
-                                        </div>
+                                <div class="form-check card-type-selector" onclick="selectTypeEtat('{{ $t['key'] }}')">
+                                    <input class="form-check-input" type="radio" name="type_etat"
+                                           id="type_{{ str_replace('-', '_', $t['key']) }}" value="{{ $t['key'] }}">
+                                    <label class="form-check-label" for="type_{{ str_replace('-', '_', $t['key']) }}">
+                                        <i class="icon-base ti {{ $t['icon'] }} icon-32px type-icon {{ $t['couleur'] }}"></i>
+                                        <span class="type-text">
+                                            <span class="type-title">{{ $t['titre'] }}</span>
+                                            <span class="type-desc">{{ $t['desc'] }}</span>
+                                        </span>
                                     </label>
                                 </div>
                             </div>
-                            <div class="col-lg-4 col-md-6">
-                                <div class="form-check card-type-selector" onclick="selectTypeEtat('reversements')">
-                                    <input class="form-check-input" type="radio" name="type_etat" id="type_reversements" value="reversements">
-                                    <label class="form-check-label" for="type_reversements">
-                                        <div class="type-card">
-                                            <i class="icon-base ti tabler-arrows-exchange icon-48px text-primary mb-3"></i>
-                                            <h5>Reversements</h5>
-                                            <p class="text-body-secondary">État des reversements PCS par poste et mois</p>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="col-lg-4 col-md-6">
-                                <div class="form-check card-type-selector" onclick="selectTypeEtat('uemoa-aes')">
-                                    <input class="form-check-input" type="radio" name="type_etat" id="type_uemoa_aes" value="uemoa-aes">
-                                    <label class="form-check-label" for="type_uemoa_aes">
-                                        <div class="type-card">
-                                            <i class="icon-base ti tabler-world icon-48px text-info mb-3"></i>
-                                            <h5>États UEMOA/AES</h5>
-                                            <p class="text-body-secondary">Situation mensuelle des liquidations UEMOA/AES</p>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="col-lg-4 col-md-6">
-                                <div class="form-check card-type-selector" onclick="selectTypeEtat('autres-demandes')">
-                                    <input class="form-check-input" type="radio" name="type_etat" id="type_autres_demandes" value="autres-demandes">
-                                    <label class="form-check-label" for="type_autres_demandes">
-                                        <div class="type-card">
-                                            <i class="icon-base ti tabler-folder-open icon-48px text-warning mb-3"></i>
-                                            <h5>Autres Demandes</h5>
-                                            <p class="text-body-secondary">État des autres demandes financières</p>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="col-lg-4 col-md-6">
-                                <div class="form-check card-type-selector" onclick="selectTypeEtat('trie')">
-                                    <input class="form-check-input" type="radio" name="type_etat" id="type_trie" value="trie">
-                                    <label class="form-check-label" for="type_trie">
-                                        <div class="type-card">
-                                            <i class="icon-base ti tabler-coins icon-48px text-primary mb-3"></i>
-                                            <h5>États TRIE</h5>
-                                            <p class="text-body-secondary">États et rapports TRIE/CCIM</p>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
+                        @endforeach
+                    </div>
                 </x-vuexy.card>
             </div>
 
@@ -906,17 +870,17 @@ document.addEventListener('DOMContentLoaded', function() {
 <style>
 .card-type-selector {
     cursor: pointer;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-    border: 2px solid transparent;
-    border-radius: var(--bs-border-radius-lg, 0.5rem);
-    padding: 0.5rem;
     height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius, 0.375rem);
+    background: var(--bs-paper-bg, var(--bs-body-bg));
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .card-type-selector:hover {
     border-color: var(--bs-primary);
-    transform: translateY(-2px);
-    box-shadow: 0 0.25rem 1rem rgba(var(--bs-primary-rgb), 0.15);
 }
 
 .card-type-selector.active {
@@ -928,26 +892,35 @@ document.addEventListener('DOMContentLoaded', function() {
     display: none;
 }
 
-.type-card {
-    text-align: center;
-    padding: 1.25rem 1rem;
-    border-radius: var(--bs-border-radius, 0.375rem);
+.card-type-selector .form-check-label {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
     height: 100%;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+}
+
+.type-icon {
+    flex: 0 0 auto;
+}
+
+.type-text {
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    gap: 0.15rem;
 }
 
-.type-card h5 {
+.type-title {
     font-weight: 600;
-    margin-bottom: 0.5rem;
+    color: var(--bs-heading-color, var(--bs-body-color));
 }
 
-.type-card p {
-    font-size: 0.875rem;
-    margin-bottom: 0;
+.type-desc {
+    font-size: 0.85rem;
+    color: var(--bs-secondary-color, #6c757d);
 }
-
 #filtresCard,
 #uemoaAesSection {
     animation: fadeSlideIn 0.35s ease;
