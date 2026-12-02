@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Tableau de paiement FNL {{ $periodeLibelle }}</title>
+    <title>Tableau de paiement FNL {{ $periodeLibelle }} — {{ $etatTitre ?? '' }}</title>
     <style>
         @page {
             size: A4 landscape;
@@ -13,8 +13,8 @@
             font-family: DejaVu Sans, Arial, sans-serif;
             margin: 0;
             padding: 4px;
-            font-size: 9px;
-            line-height: 1.15;
+            font-size: 12px;
+            line-height: 1.25;
             color: #000;
         }
 
@@ -42,22 +42,22 @@
 
         .title {
             font-weight: bold;
-            font-size: 11px;
+            font-size: 13px;
             margin: 1px 0;
         }
 
         .subtitle {
-            font-size: 9px;
+            font-size: 13px;
             margin: 1px 0;
         }
 
         .stars {
-            font-size: 7px;
+            font-size: 9px;
             margin: 2px 0;
         }
 
         .main-title {
-            font-size: 12px;
+            font-size: 15px;
             font-weight: bold;
             text-decoration: underline;
             margin: 10px 0 4px 0;
@@ -65,15 +65,22 @@
             text-transform: uppercase;
         }
 
+        .etat-titre {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin: 0 0 6px 0;
+        }
+
         .region {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: bold;
             text-align: center;
             margin-bottom: 4px;
         }
 
         .note-montants {
-            font-size: 8px;
+            font-size: 11px;
             font-style: italic;
             text-align: center;
             margin: 2px 0 8px;
@@ -84,20 +91,21 @@
             width: 100%;
             border-collapse: collapse;
             margin: 6px 0 8px;
-            font-size: 9px;
+            font-size: 12px;
         }
 
         th, td {
             border: 1px solid #000;
-            padding: 3px 5px;
+            padding: 4px 6px;
             text-align: center;
             vertical-align: middle;
+            word-wrap: break-word;
         }
 
         th {
             background-color: #f0f0f0;
             font-weight: bold;
-            font-size: 8px;
+            font-size: 12px;
         }
 
         .text-left { text-align: left; }
@@ -115,6 +123,10 @@
             font-weight: bold;
         }
 
+        .sous-total-row td {
+            font-style: italic;
+        }
+
         .signature-block {
             page-break-inside: avoid;
             break-inside: avoid;
@@ -124,12 +136,12 @@
         }
 
         .date-signature {
-            font-size: 9px;
+            font-size: 12px;
             margin-bottom: 28px;
         }
 
         .agent-signature {
-            font-size: 9px;
+            font-size: 12px;
             font-weight: bold;
         }
     </style>
@@ -159,26 +171,42 @@
         TABLEAU DE PAIEMENT FONDS NATIONAL DE LOGEMENT (FNL) {{ $periodeLibelle }}
     </div>
 
+    @if(!empty($etatTitre))
+        <div class="etat-titre">ÉTAT : {{ $etatTitre }}</div>
+    @endif
+
     @if(!empty($regionLibelle))
         <div class="region">{{ $regionLibelle }}</div>
     @endif
 
     <div class="note-montants">(Montants en francs CFA)</div>
 
+    @php
+        $colspan = !empty($afficherStatut) ? 5 : 4;
+    @endphp
+
     <table>
         <thead>
             <tr>
-                <th style="width: 34%;">LIBELLÉS</th>
-                <th style="width: 18%;">MONTANT FCFA</th>
-                <th style="width: 28%;">RÉF DE PAIEMENT</th>
-                <th style="width: 20%;">OBSERVATION</th>
+                @if(!empty($afficherStatut))
+                    <th style="width: 30%;">LIBELLÉS</th>
+                    <th style="width: 15%;">MONTANT FCFA</th>
+                    <th style="width: 25%;">RÉF DE PAIEMENT</th>
+                    <th style="width: 15%;">OBSERVATION</th>
+                    <th style="width: 15%;">STATUT</th>
+                @else
+                    <th style="width: 34%;">LIBELLÉS</th>
+                    <th style="width: 18%;">MONTANT FCFA</th>
+                    <th style="width: 28%;">RÉF DE PAIEMENT</th>
+                    <th style="width: 20%;">OBSERVATION</th>
+                @endif
             </tr>
         </thead>
         <tbody>
             @forelse($lignes as $ligne)
                 @if(($ligne['type'] ?? '') === 'section')
                     <tr class="section-row">
-                        <td colspan="4">{{ $ligne['libelle'] }}</td>
+                        <td colspan="{{ $colspan }}">{{ $ligne['libelle'] }}</td>
                     </tr>
                 @else
                     <tr>
@@ -190,11 +218,14 @@
                         </td>
                         <td class="text-left">{{ $ligne['reference'] }}</td>
                         <td class="text-left">{{ $ligne['observation'] }}</td>
+                        @if(!empty($afficherStatut))
+                            <td class="text-center">{{ $ligne['statut_libelle'] ?? '' }}</td>
+                        @endif
                     </tr>
                 @endif
             @empty
                 <tr>
-                    <td colspan="4">Aucun paiement validé pour cette période.</td>
+                    <td colspan="{{ $colspan }}">Aucun paiement {{ strtolower($etatLibelle ?? '') }} pour cette période.</td>
                 </tr>
             @endforelse
             <tr class="total-row">
@@ -202,7 +233,26 @@
                 <td class="text-center">{{ number_format((float) $totalRetenue, 0, ',', ' ') }}</td>
                 <td></td>
                 <td></td>
+                @if(!empty($afficherStatut))
+                    <td></td>
+                @endif
             </tr>
+            @if(!empty($afficherStatut))
+                <tr class="sous-total-row">
+                    <td class="text-left">dont validés</td>
+                    <td class="text-center">{{ number_format((float) ($totalValide ?? 0), 0, ',', ' ') }}</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="sous-total-row">
+                    <td class="text-left">dont soumis</td>
+                    <td class="text-center">{{ number_format((float) ($totalSoumis ?? 0), 0, ',', ' ') }}</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            @endif
         </tbody>
     </table>
 

@@ -7,8 +7,10 @@ use App\Models\PaiementFnl;
 use App\Models\Poste;
 use App\Models\User;
 use App\Notifications\FnlPaiementSoumis;
+use App\Services\ExcelFnlService;
 use App\Services\MailAlerteService;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -237,6 +239,39 @@ class PaiementFnlController extends Controller
 
     public function situationMensuelle(Request $request)
     {
+        $donnees = $this->construireEtat($request);
+        if ($donnees instanceof RedirectResponse) {
+            return $donnees;
+        }
+
+        if ($request->boolean('preview') || $request->filled('apercu')) {
+            return view('fnl.paiements.situation-preview', $donnees);
+        }
+
+        $pdf = PDF::loadView('fnl.pdf.situation-mensuelle', $donnees);
+        $pdf->setPaper('A4', 'landscape');
+
+        return $pdf->download($donnees['nomFichier'].'.pdf');
+    }
+
+    public function situationMensuelleExcel(Request $request): StreamedResponse|RedirectResponse
+    {
+        $donnees = $this->construireEtat($request);
+        if ($donnees instanceof RedirectResponse) {
+            return $donnees;
+        }
+
+        return ExcelFnlService::etatResponse($donnees, $donnees['nomFichier'].'.xlsx');
+    }
+
+    /**
+     * Données communes à l'aperçu, au PDF et à l'Excel de l'état FNL.
+     * Renvoie une redirection si la période demandée est invalide.
+     *
+     * @return array<string, mixed>|RedirectResponse
+     */
+    private function construireEtat(Request $request): array|RedirectResponse
+    {
         $user = $this->utilisateurAutorise();
         $moisList = PaiementFnl::moisList();
 
@@ -254,20 +289,35 @@ class PaiementFnlController extends Controller
             return redirect()->route('fnl.paiements.index', $request->only(['poste_id', 'mois', 'annee', 'statut']));
         }
 
+        $etat = $this->etatDemande($request);
+        $statuts = match ($etat) {
+            'soumis' => ['soumis'],
+            'valide' => ['valide'],
+            default => ['soumis', 'valide'],
+        };
+        $etatLibelle = match ($etat) {
+            'soumis' => 'Soumis',
+            'valide' => 'Validé',
+            default => 'Soumis et validé',
+        };
+        $etatTitre = match ($etat) {
+            'soumis' => 'SOUMIS',
+            'valide' => 'VALIDÉS',
+            default => 'SOUMIS ET VALIDÉS',
+        };
+
         $nomMois = $mois !== null ? ($moisList[$mois] ?? (string) $mois) : 'Tous les mois';
         $periodeLibelle = $mois !== null
             ? mb_strtoupper($nomMois).' '.$annee
             : 'ANNÉE '.$annee;
 
-        // Les états officiels ne reprennent que les paiements validés
-        $statutFiltre = 'valide';
         $estGlobal = $this->estValidateur($user) && !$request->filled('poste_id');
         $posteUser = $user->poste_id ? Poste::with('recettesPerceptions')->find($user->poste_id) : null;
         $estRp = !$estGlobal && $posteUser && $posteUser->isRp();
 
         $query = PaiementFnl::with(['poste.parent', 'saisiPar'])
             ->where('annee', $annee)
-            ->where('statut', 'valide');
+            ->whereIn('statut', $statuts);
         if ($mois !== null) {
             $query->where('mois', $mois);
         }
@@ -309,8 +359,11 @@ class PaiementFnlController extends Controller
             }
         }
 
-        $totalRetenue = collect($lignes)->where('type', '!=', 'section')->sum(fn ($l) => (float) ($l['montant'] ?? 0));
-        $afficherStatut = false;
+        $lignesDetail = collect($lignes)->where('type', 'ligne');
+        $totalRetenue = (float) $lignesDetail->sum(fn ($l) => (float) ($l['montant'] ?? 0));
+        $totalValide = (float) $lignesDetail->where('statut', 'valide')->sum(fn ($l) => (float) ($l['montant'] ?? 0));
+        $totalSoumis = (float) $lignesDetail->where('statut', 'soumis')->sum(fn ($l) => (float) ($l['montant'] ?? 0));
+        $afficherStatut = $etat === 'soumis_valide';
         $filtresActifs = [
             'annee' => $annee,
             'mois' => $mois,
@@ -318,42 +371,43 @@ class PaiementFnlController extends Controller
             'global' => $estGlobal,
         ];
 
-        if ($request->boolean('preview')) {
-            return view('fnl.paiements.situation-preview', compact(
-                'poste',
-                'lignes',
-                'totalRetenue',
-                'periodeLibelle',
-                'intituleOfficiel',
-                'regionLibelle',
-                'mois',
-                'annee',
-                'nomMois',
-                'statutFiltre',
-                'estGlobal',
-                'filtresActifs'
-            ));
-        }
+        $suffixePoste = '_'.preg_replace('/\s+/', '_', $posteNom);
+        $suffixePeriode = $mois !== null ? "_{$nomMois}_{$annee}" : "_{$annee}";
+        $nomFichier = "Tableau_Paiement_FNL{$suffixePoste}{$suffixePeriode}_".str_replace('_', '-', $etat);
 
-        $pdf = PDF::loadView('fnl.pdf.situation-mensuelle', compact(
+        return compact(
+            'etat',
+            'etatLibelle',
+            'etatTitre',
+            'statuts',
+            'poste',
             'lignes',
+            'totalRetenue',
+            'totalValide',
+            'totalSoumis',
+            'periodeLibelle',
+            'intituleOfficiel',
+            'regionLibelle',
+            'posteNom',
             'mois',
             'annee',
             'nomMois',
-            'periodeLibelle',
-            'totalRetenue',
-            'posteNom',
-            'intituleOfficiel',
-            'regionLibelle',
             'afficherStatut',
-            'estGlobal'
-        ));
-        $pdf->setPaper('A4', 'landscape');
+            'estGlobal',
+            'filtresActifs',
+            'nomFichier'
+        );
+    }
 
-        $suffixePoste = '_'.preg_replace('/\s+/', '_', $posteNom);
-        $suffixePeriode = $mois !== null ? "_{$nomMois}_{$annee}" : "_{$annee}";
+    /**
+     * Type d'état demandé : soumis_valide, soumis ou valide (valeur par défaut : valide).
+     */
+    private function etatDemande(Request $request): string
+    {
+        // « apercu » est transmis par le bouton Aperçu du menu, « etat » par PDF / Excel
+        $etat = $request->input('etat', $request->input('apercu'));
 
-        return $pdf->download("Tableau_Paiement_FNL{$suffixePoste}{$suffixePeriode}.pdf");
+        return in_array($etat, ['soumis_valide', 'soumis', 'valide'], true) ? $etat : 'valide';
     }
 
     public function exportExcel(Request $request): StreamedResponse
@@ -486,24 +540,30 @@ class PaiementFnlController extends Controller
     }
 
     /**
-     * Total reconstitué (paiements validés) dès qu'une année est filtrée.
-     * Mois / poste optionnels (mois vide = tous les mois).
+     * Montant du bloc « Total reconstitué » : suit tous les filtres (poste, mois, année, statut).
+     * Sans statut choisi : somme des paiements soumis et validés (les rejetés sont exclus).
      */
     private function reconstitutionIndex(Request $request, $user, array $moisList): ?array
     {
-        if (!$request->filled('annee')) {
-            return null;
-        }
-
-        $annee = (int) $request->annee;
+        $annee = $request->filled('annee') ? (int) $request->annee : null;
         $mois = $request->filled('mois') ? (int) $request->mois : null;
-        if ($annee < 2020 || ($mois !== null && ($mois < 1 || $mois > 12))) {
+        if (($annee !== null && $annee < 2020) || ($mois !== null && ($mois < 1 || $mois > 12))) {
             return null;
         }
 
-        $query = PaiementFnl::query()
-            ->where('annee', $annee)
-            ->where('statut', 'valide');
+        $statutChoisi = in_array($request->statut, ['soumis', 'valide', 'rejete'], true) ? $request->statut : null;
+        $statuts = $statutChoisi !== null ? [$statutChoisi] : ['soumis', 'valide'];
+        $statutLibelle = match ($statutChoisi) {
+            'soumis' => 'soumis',
+            'valide' => 'validés',
+            'rejete' => 'rejetés',
+            default => 'soumis et validés',
+        };
+
+        $query = PaiementFnl::query()->whereIn('statut', $statuts);
+        if ($annee !== null) {
+            $query->where('annee', $annee);
+        }
         if ($mois !== null) {
             $query->where('mois', $mois);
         }
@@ -520,14 +580,19 @@ class PaiementFnlController extends Controller
 
         $nb = (clone $query)->count();
         $montant = (float) (clone $query)->sum('retenue_fnl');
-        $periode = $mois !== null
-            ? ($moisList[$mois] ?? (string) $mois).' '.$annee
-            : 'Année '.$annee.' (tous les mois)';
+
+        $periode = match (true) {
+            $mois !== null && $annee !== null => ($moisList[$mois] ?? (string) $mois).' '.$annee,
+            $mois !== null => ($moisList[$mois] ?? (string) $mois).' (toutes années)',
+            $annee !== null => 'Année '.$annee.' (tous les mois)',
+            default => 'Toutes périodes',
+        };
 
         return [
             'mois' => $mois,
             'annee' => $annee,
             'periode' => $periode,
+            'statut_libelle' => $statutLibelle,
             'montant' => $montant,
             'nb' => $nb,
             'poste' => $posteFiltre,
@@ -811,6 +876,8 @@ class PaiementFnlController extends Controller
                 'reference' => $this->formaterReference($paiement),
                 'observation' => trim((string) ($paiement->observation ?? '')),
                 'periode' => $periode,
+                'statut' => $paiement->statut,
+                'statut_libelle' => $paiement->statut === 'valide' ? 'Validé' : 'Soumis',
                 'nb_virements' => 1,
                 'paiement' => $paiement,
                 'paiements' => collect([$paiement]),

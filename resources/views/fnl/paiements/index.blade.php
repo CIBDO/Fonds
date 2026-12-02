@@ -58,20 +58,43 @@
                 <button type="submit" class="btn btn-primary text-nowrap">
                     <i class="icon-base ti tabler-filter me-1"></i>Filtrer
                 </button>
-                <button type="submit" class="btn btn-label-secondary text-nowrap" formaction="{{ route('fnl.paiements.situation-mensuelle') }}" formtarget="_blank"
-                        title="Année obligatoire. Sans poste = état global. Sans mois = tous les mois."
-                        onclick="this.form.preview && (this.form.preview.value=''); this.form.querySelector('[name=preview]')?.remove();">
-                    <i class="icon-base ti tabler-printer me-1"></i>PDF
-                </button>
-                <button type="submit" name="preview" value="1" class="btn btn-label-secondary text-nowrap" formaction="{{ route('fnl.paiements.situation-mensuelle') }}"
-                        title="Année obligatoire. Sans poste = état global. Sans mois = tous les mois.">
-                    <i class="icon-base ti tabler-eye me-1"></i>État
-                </button>
                 @if(auth()->user()->hasAnyRole(['accd', 'admin']))
-                    <button type="submit" class="btn btn-success text-nowrap" formaction="{{ route('fnl.paiements.export-excel') }}">
-                        <i class="icon-base ti tabler-file-spreadsheet me-1"></i>Excel
+                    <button type="submit" class="btn btn-label-secondary text-nowrap" formaction="{{ route('fnl.paiements.export-excel') }}"
+                            title="Consolidation des paiements (tous statuts) au format CSV">
+                        <i class="icon-base ti tabler-file-spreadsheet me-1"></i>CSV
                     </button>
                 @endif
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="d-flex flex-wrap gap-2" title="Année obligatoire. Sans poste = état global. Sans mois = tous les mois.">
+                @foreach(['soumis_valide' => 'État Soumis et Validé', 'soumis' => 'État Soumis', 'valide' => 'État Validé'] as $valeurEtat => $libelleEtat)
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-label-primary dropdown-toggle text-nowrap" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="icon-base ti tabler-file-text me-1"></i>{{ $libelleEtat }}
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <button type="submit" name="apercu" value="{{ $valeurEtat }}" class="dropdown-item"
+                                        formaction="{{ route('fnl.paiements.situation-mensuelle') }}">
+                                    <i class="icon-base ti tabler-eye me-1"></i>Aperçu
+                                </button>
+                            </li>
+                            <li>
+                                <button type="submit" name="etat" value="{{ $valeurEtat }}" class="dropdown-item"
+                                        formaction="{{ route('fnl.paiements.situation-mensuelle') }}" formtarget="_blank">
+                                    <i class="icon-base ti tabler-printer me-1"></i>PDF
+                                </button>
+                            </li>
+                            <li>
+                                <button type="submit" name="etat" value="{{ $valeurEtat }}" class="dropdown-item"
+                                        formaction="{{ route('fnl.paiements.situation-mensuelle-excel') }}">
+                                    <i class="icon-base ti tabler-file-spreadsheet me-1"></i>Excel
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                @endforeach
             </div>
         </div>
     </form>
@@ -82,7 +105,7 @@
         <div>
             <div class="fw-semibold">Total reconstitué — {{ $reconstitution['periode'] }}</div>
             <div class="small mb-0">
-                Somme des paiements validés
+                Somme des paiements {{ $reconstitution['statut_libelle'] }}
                 @if($reconstitution['poste'])
                     pour {{ $reconstitution['poste']->libelleAffiche() }}
                 @endif
