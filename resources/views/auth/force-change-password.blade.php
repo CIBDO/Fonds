@@ -24,10 +24,9 @@
                     </div>
                     <h1>Sécurité du compte</h1>
                     <p>Changement de mot de passe obligatoire</p>
-                    <span class="org">DGTCP</span>
                 </header>
 
-                <div class="login-alert" role="status" style="margin-bottom: 1rem;">
+                <div class="login-alert login-alert--info" role="status">
                     <ul>
                         <li>Pour des raisons de sécurité, vous devez définir un nouveau mot de passe avant d’accéder à la plateforme.</li>
                     </ul>
@@ -43,30 +42,93 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('password.force.update') }}" class="login-form">
+                <form method="POST" action="{{ route('password.force.update') }}" id="force-password-form" novalidate>
                     @csrf
 
-                    <div class="form-group">
-                        <label for="password">Nouveau mot de passe</label>
-                        <input id="password" type="password" name="password" required autocomplete="new-password" autofocus>
+                    <div class="login-field">
+                        <label for="password">Nouveau mot de passe <span class="req" aria-hidden="true">*</span></label>
+                        <div class="login-input-wrap">
+                            <input
+                                id="password"
+                                type="password"
+                                name="password"
+                                class="login-input @error('password') is-invalid @enderror"
+                                placeholder="Votre nouveau mot de passe"
+                                required
+                                autocomplete="new-password"
+                                autofocus
+                            >
+                            <i class="fas fa-key field-icon" aria-hidden="true"></i>
+                            <button type="button" class="login-toggle-pwd" id="toggle-password" aria-label="Afficher le mot de passe">
+                                <i class="fas fa-eye" id="toggle-password-icon" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="password_confirmation">Confirmer le mot de passe</label>
-                        <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password">
+                    <div class="login-field">
+                        <label for="password_confirmation">Confirmer le mot de passe <span class="req" aria-hidden="true">*</span></label>
+                        <div class="login-input-wrap">
+                            <input
+                                id="password_confirmation"
+                                type="password"
+                                name="password_confirmation"
+                                class="login-input @error('password_confirmation') is-invalid @enderror"
+                                placeholder="Confirmez le mot de passe"
+                                required
+                                autocomplete="new-password"
+                            >
+                            <i class="fas fa-lock field-icon" aria-hidden="true"></i>
+                        </div>
                     </div>
 
-                    <button type="submit" class="login-submit">Enregistrer et continuer</button>
-                </form>
-
-                <form method="POST" action="{{ route('logout') }}" style="margin-top: 1rem; text-align: center;">
-                    @csrf
-                    <button type="submit" class="btn-link" style="background: none; border: none; color: inherit; text-decoration: underline; cursor: pointer;">
-                        Se déconnecter
+                    <button type="submit" class="login-submit" id="force-password-submit">
+                        <i class="fas fa-check" aria-hidden="true"></i>
+                        <span>Enregistrer et continuer</span>
                     </button>
                 </form>
+
+                <div class="login-back">
+                    <form method="POST" action="{{ route('logout') }}" class="login-logout-form">
+                        @csrf
+                        <button type="submit" class="login-logout-btn">
+                            <i class="fas fa-sign-out-alt" aria-hidden="true"></i> Se déconnecter
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="login-card__footer">
+                <i class="fas fa-headset" aria-hidden="true"></i>
+                Besoin d'aide ? <a href="mailto:d.keita@tresor.ml">DGTCP-DSI</a>
             </div>
         </div>
     </main>
+
+    <footer class="login-page-footer">
+        <strong>Version 1.0.0</strong> — &copy; {{ date('Y') }} DGTCP. Tous droits réservés.
+    </footer>
+
+    <script>
+        (function () {
+            const passwordInput = document.getElementById('password');
+            const toggleBtn = document.getElementById('toggle-password');
+            const toggleIcon = document.getElementById('toggle-password-icon');
+            const form = document.getElementById('force-password-form');
+            const submitBtn = document.getElementById('force-password-submit');
+
+            toggleBtn.addEventListener('click', function () {
+                const isHidden = passwordInput.type === 'password';
+                passwordInput.type = isHidden ? 'text' : 'password';
+                toggleIcon.classList.toggle('fa-eye', !isHidden);
+                toggleIcon.classList.toggle('fa-eye-slash', isHidden);
+                toggleBtn.setAttribute('aria-label', isHidden ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+            });
+
+            form.addEventListener('submit', function () {
+                submitBtn.disabled = true;
+                submitBtn.querySelector('span').textContent = 'Enregistrement…';
+            });
+        })();
+    </script>
 </body>
 </html>
