@@ -20,32 +20,21 @@
             </select>
         </div>
         <div class="col-md-2">
-            <label class="form-label">Mois</label>
-            <select name="mois" class="form-select" required>
-                @foreach($moisList as $num => $nom)
-                    <option value="{{ $num }}" @selected((int)request('mois', date('n')) === $num)>{{ $nom }}</option>
-                @endforeach
-            </select>
+            <label class="form-label">Du <span class="text-danger">*</span></label>
+            <input type="date" name="date_debut" value="{{ $dateDebut }}" class="form-control" required>
         </div>
         <div class="col-md-2">
-            <label class="form-label">Année</label>
-            <select name="annee" class="form-select" required>
-                @foreach($annees as $a)
-                    <option value="{{ $a }}" @selected((int)request('annee', date('Y')) === $a)>{{ $a }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-md-2">
-            <label class="form-label">Situation au (max)</label>
-            <input type="date" name="date_max" value="{{ request('date_max') }}" class="form-control">
+            <label class="form-label">Au <span class="text-danger">*</span></label>
+            <input type="date" name="date_fin" value="{{ $dateFin }}" class="form-control" required>
         </div>
         <div class="col-md-auto d-flex flex-wrap gap-2">
             <button class="btn btn-primary" type="submit">Afficher</button>
             @if($etat)
                 <a class="btn btn-outline-danger"
-                   href="{{ route('damef.etats.pdf', request()->query()) }}" target="_blank">PDF</a>
+                   href="{{ route('damef.etats.pdf', array_merge(request()->query(), ['date_debut' => $dateDebut, 'date_fin' => $dateFin])) }}"
+                   target="_blank">PDF</a>
                 <a class="btn btn-outline-success"
-                   href="{{ route('damef.etats.excel', request()->query()) }}">Excel</a>
+                   href="{{ route('damef.etats.excel', array_merge(request()->query(), ['date_debut' => $dateDebut, 'date_fin' => $dateFin])) }}">Excel</a>
             @endif
         </div>
     </form>
@@ -56,7 +45,7 @@
         <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
             <div>
                 <div class="text-muted small">{{ $etat['sous_titre'] }} · ({{ $etat['unite'] }})</div>
-                <div class="fw-semibold">{{ $etat['mois_libelle'] }} {{ $etat['annee'] }}
+                <div class="fw-semibold">{{ $etat['periode_libelle'] }}
                     @if($etat['situation_au']) — situation au {{ $etat['situation_au'] }}@endif
                 </div>
             </div>
@@ -93,10 +82,10 @@
                                 </td>
                                 @foreach($etat['colonnes'] as $col)
                                     <td class="text-end text-nowrap">
-                                        {{ number_format($ligne['valeurs'][$col['id']] ?? 0, 1, ',', ' ') }}
+                                        {{ format_montant_damef($ligne['valeurs'][$col['id']] ?? 0) }}
                                     </td>
                                 @endforeach
-                                <td class="text-end fw-semibold text-nowrap">{{ number_format($ligne['total'], 1, ',', ' ') }}</td>
+                                <td class="text-end fw-semibold text-nowrap">{{ format_montant_damef($ligne['total']) }}</td>
                                 <td class="small">{{ $ligne['observation'] }}</td>
                             </tr>
                         @endforeach
@@ -134,7 +123,7 @@
                                                 @if($acol->type_donnee === 'texte')
                                                     {{ $v }}
                                                 @else
-                                                    {{ number_format((float) ($v ?? 0), 1, ',', ' ') }}
+                                                    {{ format_montant_damef((float) ($v ?? 0)) }}
                                                 @endif
                                             </td>
                                         @endforeach

@@ -5,10 +5,10 @@ namespace App\Http\Controllers\DAMEF;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\DAMEF\Concerns\AuthorizesDamef;
 use App\Models\ProgrammeDamef;
-use App\Models\SituationDamef;
 use App\Services\DamefEtatService;
 use App\Services\ExcelDamefService;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -28,22 +28,21 @@ class EtatDamefController extends Controller
     {
         $this->assertVoir();
         $programmes = ProgrammeDamef::actifs()->get();
-        $moisList = SituationDamef::moisList();
-        $annees = range((int) date('Y') + 1, (int) date('Y') - 5);
+
+        [$dateDebut, $dateFin] = $this->resoudrePeriode($request);
 
         $etat = null;
-        if ($request->filled('programme_id') && $request->filled('annee') && $request->filled('mois')) {
-            $publiees = !$this->userDamef()->peutSaisirDamef() || $request->boolean('publiees_uniquement', true);
+        if ($request->filled('programme_id') && $dateDebut && $dateFin) {
+            $publiees = ! $this->userDamef()->peutSaisirDamef() || $request->boolean('publiees_uniquement', true);
             $etat = $this->etatService->construireEtat(
                 (int) $request->programme_id,
-                (int) $request->annee,
-                (int) $request->mois,
-                $publiees,
-                $request->input('date_max')
+                $dateDebut,
+                $dateFin,
+                $publiees
             );
         }
 
-        return view('damef.etats.index', compact('programmes', 'moisList', 'annees', 'etat'));
+        return view('damef.etats.index', compact('programmes', 'dateDebut', 'dateFin', 'etat'));
     }
 
     public function pdf(Request $request)
@@ -51,26 +50,25 @@ class EtatDamefController extends Controller
         $this->assertVoir();
         $request->validate([
             'programme_id' => ['required', 'exists:programmes_damef,id'],
-            'annee' => ['required', 'integer'],
-            'mois' => ['required', 'integer', 'min:1', 'max:12'],
+            'date_debut' => ['required', 'date'],
+            'date_fin' => ['required', 'date', 'after_or_equal:date_debut'],
         ]);
 
         $etat = $this->etatService->construireEtat(
             (int) $request->programme_id,
-            (int) $request->annee,
-            (int) $request->mois,
-            true,
-            $request->input('date_max')
+            $request->input('date_debut'),
+            $request->input('date_fin'),
+            true
         );
 
         $pdf = PDF::loadView('damef.pdf.etat-consolide', compact('etat'))
             ->setPaper('a3', 'landscape');
 
         $name = sprintf(
-            'damef-etat-%s-%s-%02d.pdf',
+            'damef-etat-%s-%s-%s.pdf',
             $etat['programme']->code,
-            $etat['annee'],
-            $etat['mois']
+            $etat['date_debut'],
+            $etat['date_fin']
         );
 
         return $pdf->download($name);
@@ -81,25 +79,51 @@ class EtatDamefController extends Controller
         $this->assertVoir();
         $request->validate([
             'programme_id' => ['required', 'exists:programmes_damef,id'],
-            'annee' => ['required', 'integer'],
-            'mois' => ['required', 'integer', 'min:1', 'max:12'],
+            'date_debut' => ['required', 'date'],
+            'date_fin' => ['required', 'date', 'after_or_equal:date_debut'],
         ]);
 
         $etat = $this->etatService->construireEtat(
             (int) $request->programme_id,
-            (int) $request->annee,
-            (int) $request->mois,
-            true,
-            $request->input('date_max')
+            $request->input('date_debut'),
+            $request->input('date_fin'),
+            true
         );
 
         $name = sprintf(
-            'damef-etat-%s-%s-%02d.xlsx',
+            'damef-etat-%s-%s-%s.xlsx',
             $etat['programme']->code,
-            $etat['annee'],
-            $etat['mois']
+            $etat['date_debut'],
+            $etat['date_fin']
         );
 
         return $this->excelService->telechargerEtat($etat, $name);
+    }
+
+    /**
+     * @return array{0:?string,1:?string}
+     */
+    private function resoudrePeriode(Request $request): array
+    {
+        if ($request->filled('date_debut') && $request->filled('date_fin')) {
+            return [
+                Carbon::parse($request->input('date_debut'))->toDateString(),
+                Carbon::parse($request->input('date_fin'))->toDateString(),
+            ];
+        }
+
+        // Compatibilité liens dashboard (mois + année)
+        if ($request->filled('mois') && $request->filled('annee')) {
+            $debut = Carbon::create((int) $request->annee, (int) $request->mois, 1)->startOfMonth();
+
+            return [$debut->toDateString(), $debut->copy()->endOfMonth()->toDateString()];
+        }
+
+        $aujourdHui = Carbon::today();
+
+        return [
+            $aujourdHui->copy()->startOfMonth()->toDateString(),
+            $aujourdHui->toDateString(),
+        ];
     }
 }

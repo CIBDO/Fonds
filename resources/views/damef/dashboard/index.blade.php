@@ -53,7 +53,11 @@
         </div>
         <div class="col-md-3 d-flex flex-wrap gap-2">
             <button class="btn btn-primary" type="submit">Afficher</button>
-            <a href="{{ route('damef.etats.index', ['programme_id' => $programmeId, 'mois' => $mois, 'annee' => $annee]) }}"
+            <a href="{{ route('damef.etats.index', [
+                    'programme_id' => $programmeId,
+                    'date_debut' => sprintf('%04d-%02d-01', $annee, $mois),
+                    'date_fin' => \Carbon\Carbon::create($annee, $mois, 1)->endOfMonth()->toDateString(),
+                ]) }}"
                class="btn btn-label-secondary">État consolidé</a>
         </div>
     </form>
@@ -108,7 +112,11 @@
                 }
             @endphp
             <div class="col-6 col-lg">
-                <a href="{{ route('damef.etats.index', ['programme_id' => $programmeId, 'mois' => $mois, 'annee' => $annee]) }}"
+                <a href="{{ route('damef.etats.index', [
+                        'programme_id' => $programmeId,
+                        'date_debut' => sprintf('%04d-%02d-01', $annee, $mois),
+                        'date_fin' => \Carbon\Carbon::create($annee, $mois, 1)->endOfMonth()->toDateString(),
+                    ]) }}"
                    class="card h-100 text-body">
                     <div class="card-body">
                         <p class="mb-2 text-body-secondary small">{{ $kpi->libelle }}</p>

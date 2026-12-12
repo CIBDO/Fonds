@@ -15,17 +15,18 @@ class ExcelDamefService
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle(substr($etat['mois_libelle'] ?? 'DAMEF', 0, 31));
+        $sheet->setTitle('État consolidé');
 
-        $sheet->setCellValue('A1', $etat['sous_titre'] ?? '');
-        $sheet->setCellValue('A2', ($etat['titre'] ?? '') . ' : ' . strtoupper($etat['mois_libelle'] ?? '') . ' ' . ($etat['annee'] ?? ''));
-        $sheet->setCellValue('A3', '(' . ($etat['unite'] ?? '') . ') — ' . ($etat['programme']->libelle ?? ''));
+        $sheet->setCellValue('A1', 'MINISTERE DE L\'ECONOMIE ET DES FINANCES');
+        $sheet->setCellValue('A2', 'DIRECTION GENERALE DU TRESOR ET DE LA COMPTABILITE PUBLIQUE');
+        $sheet->setCellValue('A3', ($etat['titre'] ?? '') . ' — ' . ($etat['periode_libelle'] ?? $etat['mois_libelle'] ?? ''));
+        $sheet->setCellValue('A4', '(' . ($etat['unite'] ?? '') . ') — ' . ($etat['programme']->libelle ?? ''));
         if (!empty($etat['situation_au'])) {
-            $sheet->setCellValue('A4', 'SITUATION AU ' . $etat['situation_au']);
+            $sheet->setCellValue('A5', 'SITUATION AU ' . $etat['situation_au']);
         }
 
         $colIndex = 2;
-        $headerRow = 6;
+        $headerRow = 7;
         $sheet->setCellValue('A' . $headerRow, 'RUBRIQUES');
         foreach ($etat['colonnes'] as $colonne) {
             $sheet->setCellValue($this->col($colIndex) . $headerRow, $colonne['label']);
@@ -66,7 +67,7 @@ class ExcelDamefService
             $asheet = $spreadsheet->createSheet();
             $asheet->setTitle($title);
             $asheet->setCellValue('A1', $annexe['type']->libelle);
-            $asheet->setCellValue('A2', ($etat['programme']->libelle ?? '') . ' — ' . ($etat['mois_libelle'] ?? '') . ' ' . ($etat['annee'] ?? ''));
+            $asheet->setCellValue('A2', ($etat['programme']->libelle ?? '') . ' — ' . ($etat['periode_libelle'] ?? $etat['mois_libelle'] ?? ''));
 
             $aHeader = 4;
             $asheet->setCellValue('A' . $aHeader, 'Désignation');
