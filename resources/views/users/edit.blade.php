@@ -55,6 +55,7 @@
                     <option value="accd" {{ $selectedRole === 'accd' ? 'selected' : '' }}>ACCD</option>
                     <option value="superviseur" {{ $selectedRole === 'superviseur' ? 'selected' : '' }}>Superviseur</option>
                     <option value="direction" {{ $selectedRole === 'direction' ? 'selected' : '' }}>Direction</option>
+                    <option value="damef" {{ $selectedRole === 'damef' ? 'selected' : '' }}>DAMEF</option>
                 </select>
                 @if ($selectedRole === '' && strtolower(trim((string) ($user->poste->nom ?? ''))) === 'accd')
                     <small class="text-danger">⚠️ Poste = ACCD mais aucun rôle défini. Sélectionnez « ACCD » puis enregistrez.</small>
@@ -76,6 +77,38 @@
                     @endforeach
                 </select>
             </div>
+            @if(Auth::user()->hasRole('admin'))
+            <div class="col-12">
+                <label class="form-label fw-semibold">Droits module DAMEF</label>
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="peut_voir_damef" value="1" id="peut_voir_damef" @checked(old('peut_voir_damef', $user->peut_voir_damef))>
+                            <label class="form-check-label" for="peut_voir_damef">Voir</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="peut_saisir_damef" value="1" id="peut_saisir_damef" @checked(old('peut_saisir_damef', $user->peut_saisir_damef))>
+                            <label class="form-check-label" for="peut_saisir_damef">Saisir</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="peut_publier_damef" value="1" id="peut_publier_damef" @checked(old('peut_publier_damef', $user->peut_publier_damef))>
+                            <label class="form-check-label" for="peut_publier_damef">Publier</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="peut_parametrer_damef" value="1" id="peut_parametrer_damef" @checked(old('peut_parametrer_damef', $user->peut_parametrer_damef))>
+                            <label class="form-check-label" for="peut_parametrer_damef">Paramétrer</label>
+                        </div>
+                    </div>
+                </div>
+                <small class="text-muted">Les rôles admin, direction et DAMEF voient le module. DAMEF saisit/publie ; direction consulte. Ces cases affinent les droits hors rôle.</small>
+            </div>
+            @endif
         </div>
 
         <div class="d-flex justify-content-end gap-2 mt-4">
@@ -96,9 +129,9 @@
     const marque = document.getElementById('poste-requis');
     if (!role || !poste || role.disabled) return;
     const sync = () => {
-        const accd = role.value === 'accd';
-        poste.required = !accd;
-        if (marque) marque.style.display = accd ? 'none' : '';
+        const sansPoste = ['accd', 'direction', 'damef', 'admin'].includes(role.value);
+        poste.required = !sansPoste;
+        if (marque) marque.style.display = sansPoste ? 'none' : '';
     };
     role.addEventListener('change', sync);
     sync();

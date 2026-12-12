@@ -4,25 +4,56 @@
     // RP = uniquement FNL | TR (poste supérieur) = menu complet inchangé
     $isRpUser = $authUser->isRecettePerception();
 
+    $isDamefRole = $authUser->hasAnyRole(['direction', 'damef']);
+
     $dashboardUrl = $authUser->hasRole('admin') ? route('dashboard.admin')
+        : ($isDamefRole ? route('damef.dashboard')
         : ($isRpUser ? route('fnl.paiements.index')
         : ($authUser->hasRole('tresorier') ? route('dashboard.tresorier')
         : ($authUser->hasRole('superviseur') ? route('superviseur.dashboard')
         : ($isAccd ? route('dashboard.accd')
-        : route('dashboard.acct')))));
+        : route('dashboard.acct'))))));
 
-    $isDashboardActive = request()->routeIs('dashboard.*') || request()->routeIs('superviseur.dashboard');
+    $isDashboardActive = request()->routeIs('dashboard.*') || request()->routeIs('superviseur.dashboard') || request()->routeIs('damef.dashboard');
 
     $fondsActive = request()->routeIs('demandes-fonds.*') || request()->routeIs('virements.*');
     $pcsActive = request()->routeIs('pcs.*') && !request()->routeIs('pcs.etats-consolides.*');
     $autresDemandesActive = request()->routeIs('pcs.autres-demandes.*');
     $trieActive = request()->routeIs('trie.*');
     $fnlActive = request()->routeIs('fnl.*');
+    $damefActive = request()->routeIs('damef.*');
     $adminActive = request()->routeIs('users.*') || request()->routeIs('postes.*') || request()->routeIs('banques.*') || request()->routeIs('alertes-mail.*');
     $etatsConsolidesActive = request()->routeIs('pcs.etats-consolides.*');
 @endphp
 
-@if ($isRpUser)
+@if ($isDamefRole)
+    {{-- Menu dédié Direction / DAMEF — Plan de trésorerie uniquement --}}
+    <li class="menu-item {{ $isDashboardActive ? 'active' : '' }}">
+        <a href="{{ route('damef.dashboard') }}" class="menu-link">
+            <i class="menu-icon icon-base ti tabler-dashboard"></i>
+            <div>Tableau de Bord</div>
+        </a>
+    </li>
+    <li class="menu-item {{ $damefActive && !request()->routeIs('damef.dashboard') ? 'active open' : '' }}">
+        <a href="javascript:void(0);" class="menu-link menu-toggle">
+            <i class="menu-icon icon-base ti tabler-report-money"></i>
+            <div>Plan de trésorerie</div>
+        </a>
+        <ul class="menu-sub">
+            @if ($authUser->peutSaisirDamef() || $authUser->peutPublierDamef())
+                <li class="menu-item {{ request()->routeIs('damef.situations.*') ? 'active' : '' }}">
+                    <a href="{{ route('damef.situations.index') }}" class="menu-link"><div>Situations</div></a>
+                </li>
+                <li class="menu-item {{ request()->routeIs('damef.import.*') ? 'active' : '' }}">
+                    <a href="{{ route('damef.import.create') }}" class="menu-link"><div>Import Excel</div></a>
+                </li>
+            @endif
+            <li class="menu-item {{ request()->routeIs('damef.etats.*') ? 'active' : '' }}">
+                <a href="{{ route('damef.etats.index') }}" class="menu-link"><div>États consolidés</div></a>
+            </li>
+        </ul>
+    </li>
+@elseif ($isRpUser)
     {{-- Menu restreint RP : uniquement FNL --}}
     <li class="menu-item {{ $fnlActive ? 'active open' : '' }}">
         <a href="javascript:void(0);" class="menu-link menu-toggle">
@@ -354,6 +385,37 @@
     @endif
 
 @endif {{-- FIN du @else (rôles autres que ACCD) --}}
+
+{{-- DAMEF — visible admin (+ flags) ; direction/damef ont déjà leur menu dédié --}}
+@if (!$isRpUser && !$isDamefRole && Auth::user()->peutVoirDamef())
+<li class="menu-item {{ $damefActive ? 'active open' : '' }}">
+    <a href="javascript:void(0);" class="menu-link menu-toggle">
+        <i class="menu-icon icon-base ti tabler-report-money"></i>
+        <div>DAMEF</div>
+    </a>
+    <ul class="menu-sub">
+        <li class="menu-item {{ request()->routeIs('damef.dashboard') ? 'active' : '' }}">
+            <a href="{{ route('damef.dashboard') }}" class="menu-link"><div>Dashboard</div></a>
+        </li>
+        @if (Auth::user()->peutSaisirDamef() || Auth::user()->peutPublierDamef() || Auth::user()->hasRole('admin'))
+            <li class="menu-item {{ request()->routeIs('damef.situations.*') ? 'active' : '' }}">
+                <a href="{{ route('damef.situations.index') }}" class="menu-link"><div>Situations</div></a>
+            </li>
+            <li class="menu-item {{ request()->routeIs('damef.import.*') ? 'active' : '' }}">
+                <a href="{{ route('damef.import.create') }}" class="menu-link"><div>Import Excel</div></a>
+            </li>
+        @endif
+        <li class="menu-item {{ request()->routeIs('damef.etats.*') ? 'active' : '' }}">
+            <a href="{{ route('damef.etats.index') }}" class="menu-link"><div>États consolidés</div></a>
+        </li>
+        @if (Auth::user()->peutParametrerDamef())
+            <li class="menu-item {{ request()->routeIs('damef.parametres.*') || request()->routeIs('damef.programmes.*') || request()->routeIs('damef.rubriques.*') ? 'active' : '' }}">
+                <a href="{{ route('damef.parametres.index') }}" class="menu-link"><div>Paramétrage</div></a>
+            </li>
+        @endif
+    </ul>
+</li>
+@endif
 
 {{-- Messagerie --}}
 {{-- <li class="menu-item {{ request()->routeIs('messages.*') ? 'active' : '' }}">

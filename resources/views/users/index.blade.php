@@ -32,6 +32,8 @@
                 <option value="tresorier" {{ request('role') == 'tresorier' ? 'selected' : '' }}>Trésorier</option>
                 <option value="acct" {{ request('role') == 'acct' ? 'selected' : '' }}>ACCT</option>
                 <option value="accd" {{ request('role') == 'accd' ? 'selected' : '' }}>ACCD</option>
+                <option value="direction" {{ request('role') == 'direction' ? 'selected' : '' }}>Direction</option>
+                <option value="damef" {{ request('role') == 'damef' ? 'selected' : '' }}>DAMEF</option>
                 <option value="superviseur" {{ request('role') == 'superviseur' ? 'selected' : '' }}>Superviseur</option>
             </select>
         </div>
@@ -108,6 +110,7 @@
                                     'accd' => 'ACCD',
                                     'superviseur' => 'Superviseur',
                                     'direction' => 'Direction',
+                                    'damef' => 'DAMEF',
                                 ];
                                 $posteNom = strtolower(trim((string) ($user->poste->nom ?? '')));
                                 $roleLabel = $rolesLibelles[$userRole] ?? $user->role;
@@ -125,6 +128,7 @@
                                         'accd' => 'bg-label-primary',
                                         'superviseur' => 'bg-label-secondary',
                                         'direction' => 'bg-label-dark',
+                                        'damef' => 'bg-label-info',
                                         default => 'bg-label-primary',
                                     };
                                 }

@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             BanqueSeeder::class,
+            DamefInitialSeeder::class,
         ]);
     }
 }

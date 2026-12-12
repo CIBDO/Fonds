@@ -19,6 +19,10 @@ class User extends Authenticatable
         'poste_id',
         'peut_saisir_pcs',
         'peut_valider_pcs',
+        'peut_saisir_damef',
+        'peut_publier_damef',
+        'peut_parametrer_damef',
+        'peut_voir_damef',
     ];
 
     protected $hidden = [
@@ -30,7 +34,45 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'peut_saisir_pcs' => 'boolean',
         'peut_valider_pcs' => 'boolean',
+        'peut_saisir_damef' => 'boolean',
+        'peut_publier_damef' => 'boolean',
+        'peut_parametrer_damef' => 'boolean',
+        'peut_voir_damef' => 'boolean',
     ];
+
+    public function peutSaisirDamef(): bool
+    {
+        return $this->hasAnyRole(['admin', 'damef']) || (bool) $this->peut_saisir_damef;
+    }
+
+    public function peutPublierDamef(): bool
+    {
+        return $this->hasAnyRole(['admin', 'damef']) || (bool) $this->peut_publier_damef;
+    }
+
+    public function peutParametrerDamef(): bool
+    {
+        return $this->hasRole('admin') || (bool) $this->peut_parametrer_damef;
+    }
+
+    public function peutVoirDamef(): bool
+    {
+        return $this->hasAnyRole(['admin', 'direction', 'damef'])
+            || (bool) $this->peut_voir_damef
+            || $this->peutSaisirDamef()
+            || $this->peutPublierDamef()
+            || $this->peutParametrerDamef();
+    }
+
+    public function isRoleDamef(): bool
+    {
+        return $this->hasRole('damef');
+    }
+
+    public function isDirection(): bool
+    {
+        return $this->hasRole('direction');
+    }
 
     // Mutateur : normalise le rôle en minuscule, sans espaces, à la sauvegarde
     public function setRoleAttribute($value)

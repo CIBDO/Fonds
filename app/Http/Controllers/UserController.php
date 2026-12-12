@@ -62,18 +62,23 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
-            'role' => 'required|in:tresorier,acct,accd,direction,superviseur,admin',
+            'role' => 'required|in:tresorier,acct,accd,direction,damef,superviseur,admin',
             'active' => 'required|boolean',
-            'poste_id' => 'required_unless:role,accd|nullable|exists:postes,id',
+            'poste_id' => 'required_unless:role,accd,direction,damef,admin|nullable|exists:postes,id',
         ]);
 
+        $rolesSansPoste = ['accd', 'direction', 'damef', 'admin'];
         User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => $request->role,
-                'active' => $request->active, // Ajouter l'activation
-            'poste_id' => $request->role === 'accd' ? ($request->poste_id ?: null) : $request->poste_id,
+            'active' => $request->active,
+            'poste_id' => in_array($request->role, $rolesSansPoste, true) ? ($request->poste_id ?: null) : $request->poste_id,
+            'peut_voir_damef' => $request->boolean('peut_voir_damef'),
+            'peut_saisir_damef' => $request->boolean('peut_saisir_damef'),
+            'peut_publier_damef' => $request->boolean('peut_publier_damef'),
+            'peut_parametrer_damef' => $request->boolean('peut_parametrer_damef'),
         ]);
         alert()->success('Success', 'Utilisateur créé avec succès.');
         return redirect()->route('users.index');
@@ -177,16 +182,22 @@ class UserController extends Controller
                 'active' => $activeRaw,
                 'poste_id' => $posteIdRaw,
             ], [
-                'role' => 'required|in:admin,tresorier,acct,accd,superviseur,direction',
+                'role' => 'required|in:admin,tresorier,acct,accd,superviseur,direction,damef',
                 'active' => 'required|boolean',
-                'poste_id' => 'required_unless:role,accd|nullable|exists:postes,id',
+                'poste_id' => 'required_unless:role,accd,direction,damef,admin|nullable|exists:postes,id',
             ])->validate();
 
-            if (($additionalValidation['role'] ?? null) === 'accd' && empty($additionalValidation['poste_id'])) {
+            if (in_array($additionalValidation['role'] ?? '', ['accd', 'direction', 'damef', 'admin'], true)
+                && empty($additionalValidation['poste_id'])) {
                 $additionalValidation['poste_id'] = null;
             }
 
             $validatedData = array_merge($validatedData, $additionalValidation);
+
+            $validatedData['peut_voir_damef'] = $request->boolean('peut_voir_damef');
+            $validatedData['peut_saisir_damef'] = $request->boolean('peut_saisir_damef');
+            $validatedData['peut_publier_damef'] = $request->boolean('peut_publier_damef');
+            $validatedData['peut_parametrer_damef'] = $request->boolean('peut_parametrer_damef');
         }
 
         // Mise à jour de l'utilisateur (sans le password)

@@ -33,6 +33,15 @@ use App\Http\Controllers\TRIE\{
 };
 
 use App\Http\Controllers\FNL\PaiementFnlController;
+use App\Http\Controllers\DAMEF\{
+    SituationDamefController,
+    EtatDamefController,
+    DashboardDamefController,
+    ProgrammeDamefController,
+    RubriqueDamefController,
+    ParametreDamefController,
+    ImportDamefController,
+};
 use App\Http\Controllers\BanqueController;
 use App\Http\Controllers\BordereauVirementController;
 use App\Http\Controllers\AcctVirementController;
@@ -65,6 +74,8 @@ Route::get('/dashboard', function () {
 
     if ($role === 'admin') {
         return redirect()->route('dashboard.admin');
+    } elseif (in_array($role, ['direction', 'damef'], true)) {
+        return redirect()->route('damef.dashboard');
     } elseif ($role === 'tresorier') {
         // RP → FNL uniquement ; TR (poste supérieur) → dashboard classique
         if ($user->isRecettePerception()) {
@@ -445,6 +456,60 @@ Route::middleware(['auth'])->prefix('fnl')->name('fnl.')->group(function () {
         Route::put('{paiement}', 'update')->name('update');
         Route::post('{paiement}/valider', 'valider')->name('valider');
         Route::post('{paiement}/rejeter', 'rejeter')->name('rejeter');
+    });
+});
+
+// ===== MODULE DAMEF — Plan de trésorerie de l'État =====
+Route::middleware(['auth'])->prefix('damef')->name('damef.')->group(function () {
+    Route::get('dashboard', [DashboardDamefController::class, 'index'])->name('dashboard');
+
+    Route::controller(SituationDamefController::class)->prefix('situations')->name('situations.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('{situation}/edit', 'edit')->name('edit');
+        Route::put('{situation}', 'update')->name('update');
+        Route::delete('{situation}', 'destroy')->name('destroy');
+        Route::post('{situation}/publier', 'publier')->name('publier');
+        Route::post('{situation}/depublier', 'depublier')->name('depublier');
+        Route::post('{situation}/lignes', 'ajouterLigne')->name('lignes.store');
+        Route::post('{situation}/annexes', 'ajouterAnnexeLigne')->name('annexes.store');
+        Route::delete('{situation}/annexes/{annexeLigne}', 'supprimerAnnexeLigne')->name('annexes.destroy');
+        Route::get('{situation}/recalculer', 'recalculer')->name('recalculer');
+    });
+
+    Route::controller(EtatDamefController::class)->prefix('etats')->name('etats.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('pdf', 'pdf')->name('pdf');
+        Route::get('excel', 'excel')->name('excel');
+    });
+
+    Route::controller(ImportDamefController::class)->prefix('import')->name('import.')->group(function () {
+        Route::get('/', 'create')->name('create');
+        Route::post('preview', 'preview')->name('preview');
+        Route::post('/', 'store')->name('store');
+    });
+
+    Route::controller(ProgrammeDamefController::class)->prefix('programmes')->name('programmes.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{programme}', 'update')->name('update');
+    });
+
+    Route::controller(RubriqueDamefController::class)->prefix('rubriques')->name('rubriques.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{rubrique}', 'update')->name('update');
+    });
+
+    Route::controller(ParametreDamefController::class)->prefix('parametres')->name('parametres.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'updateParametres')->name('update');
+        Route::post('kpis', 'storeKpi')->name('kpis.store');
+        Route::put('kpis/{kpi}', 'updateKpi')->name('kpis.update');
+        Route::post('annexes', 'storeAnnexeType')->name('annexes.store');
+        Route::post('annexes/colonnes', 'storeAnnexeColonne')->name('annexes.colonnes.store');
+        Route::post('annexes/catalogue', 'storeAnnexeCatalogue')->name('annexes.catalogue.store');
     });
 });
 
