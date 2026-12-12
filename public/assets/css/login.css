@@ -243,21 +243,11 @@ body {
     color: #065f46;
 }
 
-.login-field-head {
+.login-meta {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.4rem;
-}
-
-.login-field-head label {
-    margin-bottom: 0;
-}
-
-.login-meta {
-    display: flex;
-    align-items: center;
     margin: 0.15rem 0 1rem;
 }
 
@@ -265,10 +255,13 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: #374151;
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
 .login-remember input {
@@ -280,12 +273,13 @@ body {
 }
 
 .login-forgot {
-    flex-shrink: 0;
+    flex: 0 0 auto;
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--dgtcp-green);
     text-decoration: none;
     white-space: nowrap;
+    margin-left: auto;
 }
 
 .login-forgot:hover {
