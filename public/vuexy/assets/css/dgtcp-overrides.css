@@ -219,9 +219,9 @@ table.dgtcp-table {
   background: var(--bs-paper-bg);
 }
 
-/* Une seule ligne : alignement au début pour éviter la troncature des extrémités
-   (justify-content:center + overflow:hidden coupait Tableau de Bord et Administration) */
-.layout-horizontal .menu-horizontal > .container-fluid {
+/* Alignement du menu sur le content (container-xxl), sauf Admin (container-fluid) */
+.layout-horizontal .menu-horizontal > .container-fluid,
+.layout-horizontal .menu-horizontal > .container-xxl {
   justify-content: flex-start;
   overflow: visible;
 }
