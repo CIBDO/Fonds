@@ -24,7 +24,7 @@
                     </div>
                     <h1>Connexion</h1>
                     <p>Gestion et suivi des demandes de fonds</p>
-                    <span class="org">DGTCP</span>
+                    {{-- <span class="org">DGTCP</span> --}}
 
                 </header>
 
