@@ -55,8 +55,8 @@
             <div class="col-md-6">
                 <label class="form-label">Statut <span class="text-danger">*</span></label>
                 <select class="form-select" name="active" required>
-                    <option value="1" {{ old('active') == '1' ? 'selected' : '' }}>Actif</option>
-                    <option value="0" {{ old('active') == '0' ? 'selected' : '' }}>Inactif</option>
+                    <option value="1" {{ old('active', '1') == '1' ? 'selected' : '' }}>Actif</option>
+                    <option value="0" {{ old('active') == '0' ? 'selected' : '' }}>Suspendu</option>
                 </select>
             </div>
             <div class="col-12">

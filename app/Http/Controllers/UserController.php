@@ -27,25 +27,22 @@ class UserController extends Controller
         $email = $request->input('email');
         $nom = $request->input('nom');
         $role = $request->input('role');
-        // On récupère tous les utilisateurs
-        $users = User::where(function ($query) use ($name, $email, $nom, $role) {
-            if ($name) {
-                $query->where('name', 'like', '%' . $name . '%');
-            }
-            if ($email) {
-                $query->where('email', 'like', '%' . $email . '%');
-            }
-            if ($nom) {
-                $query->whereHas('poste', function ($query) use ($nom) {
-                    $query->where('nom', 'like', '%' . $nom . '%');
-                });
-            }
-            if ($role) {
-                $query->where('role', $role);
-            }
+        $status = $request->input('status');
 
-        })->paginate(10)->appends($request->only(['name', 'email', 'nom', 'role']));
+        $users = User::query()
+            ->when($name, fn ($query) => $query->where('name', 'like', '%'.$name.'%'))
+            ->when($email, fn ($query) => $query->where('email', 'like', '%'.$email.'%'))
+            ->when($nom, function ($query) use ($nom) {
+                $query->whereHas('poste', fn ($q) => $q->where('nom', 'like', '%'.$nom.'%'));
+            })
+            ->when($role, fn ($query) => $query->where('role', $role))
+            ->when($status === 'active', fn ($query) => $query->where('active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('active', false))
+            ->paginate(10)
+            ->appends($request->only(['name', 'email', 'nom', 'role', 'status']));
+
         $postes = Poste::all();
+
         return view('users.index', compact('users', 'postes', 'name', 'email', 'nom'));
     }
 
@@ -241,65 +238,28 @@ class UserController extends Controller
         return redirect()->route('users.index');
     }
 
-        // Méthode pour désactiver un utilisateur
     public function deactivate(User $user)
     {
-        try {
-            $this->authorizeRole(['admin']);
-            $user->update(['active' => false]);
+        $this->authorizeRole(['admin']);
 
-            // Vérifier si c'est une requête AJAX
-            if (request()->wantsJson() || request()->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Utilisateur désactivé avec succès.'
-                ]);
-            }
+        if (Auth::id() === $user->id) {
+            alert()->error('Erreur', 'Vous ne pouvez pas suspendre votre propre compte.');
 
-            alert()->success('Success', 'Utilisateur désactivé avec succès.');
-            return redirect()->route('users.index');
-
-        } catch (\Exception $e) {
-            if (request()->wantsJson() || request()->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Erreur lors de la désactivation de l\'utilisateur.'
-                ], 500);
-            }
-
-            alert()->error('Erreur', 'Erreur lors de la désactivation de l\'utilisateur.');
             return redirect()->route('users.index');
         }
+
+        $user->update(['active' => false]);
+        alert()->success('Succès', 'Compte suspendu avec succès.');
+
+        return redirect()->route('users.index');
     }
 
-    // Méthode pour activer un utilisateur
     public function activate(User $user)
     {
-        try {
-            $this->authorizeRole(['admin']);
-            $user->update(['active' => true]);
+        $this->authorizeRole(['admin']);
+        $user->update(['active' => true]);
+        alert()->success('Succès', 'Compte réactivé avec succès.');
 
-            // Vérifier si c'est une requête AJAX
-            if (request()->wantsJson() || request()->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Utilisateur activé avec succès.'
-                ]);
-            }
-
-            alert()->success('Success', 'Utilisateur activé avec succès.');
-            return redirect()->route('users.index');
-
-        } catch (\Exception $e) {
-            if (request()->wantsJson() || request()->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Erreur lors de l\'activation de l\'utilisateur.'
-                ], 500);
-            }
-
-            alert()->error('Erreur', 'Erreur lors de l\'activation de l\'utilisateur.');
-            return redirect()->route('users.index');
-        }
+        return redirect()->route('users.index');
     }
 }

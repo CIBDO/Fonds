@@ -42,7 +42,7 @@
             <select class="form-select" name="status">
                 <option value="">Tous</option>
                 <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Actif</option>
-                <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactif</option>
+                <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Suspendu</option>
             </select>
         </div>
         <div class="col-md-2 d-flex align-items-end gap-2">
@@ -144,18 +144,45 @@
                             @if($user->isActive())
                                 <span class="badge bg-label-success">Actif</span>
                             @else
-                                <span class="badge bg-label-danger">Inactif</span>
+                                <span class="badge bg-label-danger">Suspendu</span>
                             @endif
                         </td>
                         <td class="text-center">
-                            @if (auth()->user()->id === $user->id || auth()->user()->role === 'admin')
-                                <a href="{{ route('users.edit', $user->id) }}"
-                                   class="btn btn-icon btn-sm btn-text-secondary rounded-pill"
-                                   data-bs-toggle="tooltip"
-                                   title="Modifier">
-                                    <i class="icon-base ti tabler-edit icon-22px"></i>
-                                </a>
-                            @endif
+                            <div class="d-inline-flex align-items-center gap-1">
+                                @if (auth()->user()->id === $user->id || auth()->user()->role === 'admin')
+                                    <a href="{{ route('users.edit', $user->id) }}"
+                                       class="btn btn-icon btn-sm btn-text-secondary rounded-pill"
+                                       data-bs-toggle="tooltip"
+                                       title="Modifier">
+                                        <i class="icon-base ti tabler-edit icon-22px"></i>
+                                    </a>
+                                @endif
+                                @if (auth()->user()->role === 'admin' && auth()->id() !== $user->id)
+                                    @if ($user->isActive())
+                                        <form action="{{ route('users.deactivate', $user) }}" method="POST" class="d-inline"
+                                              onsubmit="return confirm('Suspendre le compte de {{ addslashes($user->name) }} ? Il ne pourra plus se connecter.');">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="btn btn-icon btn-sm btn-text-danger rounded-pill"
+                                                    data-bs-toggle="tooltip"
+                                                    title="Suspendre">
+                                                <i class="icon-base ti tabler-user-off icon-22px"></i>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('users.activate', $user) }}" method="POST" class="d-inline"
+                                              onsubmit="return confirm('Réactiver le compte de {{ addslashes($user->name) }} ?');">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="btn btn-icon btn-sm btn-text-success rounded-pill"
+                                                    data-bs-toggle="tooltip"
+                                                    title="Réactiver">
+                                                <i class="icon-base ti tabler-user-check icon-22px"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endif
+                            </div>
                         </td>
                     </tr>
                     @endif

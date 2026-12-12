@@ -1,25 +1,99 @@
-<x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
-    </div>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description" content="Mot de passe oublié — Gestion des Fonds DGTCP">
+    <title>Mot de passe oublié | Gestion des Fonds — DGTCP</title>
 
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <link rel="shortcut icon" href="{{ asset('assets/img/favicon.png') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/jetbrains-mono.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/plugins/fontawesome/css/fontawesome.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/plugins/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/login.css') }}">
+</head>
+<body>
+    <main class="login-page">
+        <div class="login-card">
+            <div class="login-card__bar" aria-hidden="true"></div>
 
-    <form method="POST" action="{{ route('password.email') }}">
-        @csrf
+            <div class="login-card__body">
+                <header class="login-card__brand">
+                    <div class="login-card__logo">
+                        <img src="{{ asset('assets/img/logo.png') }}" alt="Logo DGTCP">
+                    </div>
+                    <h1>Mot de passe oublié</h1>
+                    <p>Recevez un lien de réinitialisation par e-mail</p>
+                    <span class="org">DGTCP</span>
+                </header>
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                @if (session('status'))
+                    <div class="login-alert login-alert--success" role="status">
+                        <ul>
+                            <li>{{ session('status') }}</li>
+                        </ul>
+                    </div>
+                @endif
+
+                @if ($errors->any())
+                    <div class="login-alert" role="alert">
+                        <ul>
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('password.email') }}" id="forgot-form" novalidate>
+                    @csrf
+
+                    <div class="login-field">
+                        <label for="email">Adresse e-mail <span class="req" aria-hidden="true">*</span></label>
+                        <div class="login-input-wrap">
+                            <input
+                                id="email"
+                                type="email"
+                                name="email"
+                                class="login-input @error('email') is-invalid @enderror"
+                                value="{{ old('email') }}"
+                                placeholder="votre.email@tresor.gov.ml"
+                                required
+                                autocomplete="email"
+                                autofocus
+                            >
+                            <i class="fas fa-at field-icon" aria-hidden="true"></i>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="login-submit" id="forgot-submit">
+                        <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                        <span>Envoyer le lien</span>
+                    </button>
+                </form>
+
+                <p class="login-back">
+                    <a href="{{ route('login') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Retour à la connexion</a>
+                </p>
+            </div>
+
+            <div class="login-card__footer">
+                <i class="fas fa-headset" aria-hidden="true"></i>
+                Besoin d'aide ? <a href="mailto:d.keita@tresor.ml">DGTCP-DSI</a>
+            </div>
         </div>
+    </main>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
-    </form>
-</x-guest-layout>
+    <footer class="login-page-footer">
+        <strong>Version 1.0.0</strong> — &copy; {{ date('Y') }} DGTCP. Tous droits réservés.
+    </footer>
+
+    <script>
+        document.getElementById('forgot-form').addEventListener('submit', function () {
+            const btn = document.getElementById('forgot-submit');
+            btn.disabled = true;
+            btn.querySelector('span').textContent = 'Envoi en cours…';
+        });
+    </script>
+</body>
+</html>

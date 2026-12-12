@@ -28,6 +28,14 @@
 
                 </header>
 
+                @if (session('status'))
+                    <div class="login-alert login-alert--success" role="status">
+                        <ul>
+                            <li>{{ session('status') }}</li>
+                        </ul>
+                    </div>
+                @endif
+
                 @if ($errors->any())
                     <div class="login-alert" role="alert">
                         <ul>
@@ -76,6 +84,14 @@
                                 <i class="fas fa-eye" id="toggle-password-icon" aria-hidden="true"></i>
                             </button>
                         </div>
+                    </div>
+
+                    <div class="login-meta">
+                        <label class="login-remember">
+                            <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
+                            <span>Se souvenir de moi</span>
+                        </label>
+                        <a href="{{ route('password.request') }}" class="login-forgot">Mot de passe oublié ?</a>
                     </div>
 
                     <button type="submit" class="login-submit" id="login-submit">

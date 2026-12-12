@@ -65,8 +65,9 @@
                 <label class="form-label">Statut <span class="text-danger">*</span></label>
                 <select class="form-select" name="active" {{ $isTresorier ? 'disabled' : '' }} required>
                     <option value="1" {{ old('active', $user->active) == '1' ? 'selected' : '' }}>Actif</option>
-                    <option value="0" {{ old('active', $user->active) == '0' ? 'selected' : '' }}>Inactif</option>
+                    <option value="0" {{ old('active', $user->active) == '0' ? 'selected' : '' }}>Suspendu</option>
                 </select>
+                <small class="text-muted">Un compte suspendu ne peut plus se connecter ni réinitialiser son mot de passe.</small>
             </div>
             <div class="col-12">
                 <label class="form-label">Poste <span class="text-danger" id="poste-requis">*</span></label>

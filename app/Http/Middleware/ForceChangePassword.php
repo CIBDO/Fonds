@@ -16,7 +16,7 @@ class ForceChangePassword
             return $next($request);
         }
 
-        if ($request->routeIs('password.force.*', 'logout')) {
+        if ($request->routeIs('password.force.*', 'logout', 'password.request', 'password.email')) {
             return $next($request);
         }
 
