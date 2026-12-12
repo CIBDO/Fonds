@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use App\Models\Poste;
 
 class UserController extends Controller
@@ -60,7 +62,6 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
             'role' => 'required|in:tresorier,acct,accd,direction,damef,superviseur,admin',
             'active' => 'required|boolean',
             'poste_id' => 'required_unless:role,accd,direction,damef,admin|nullable|exists:postes,id',
@@ -70,7 +71,7 @@ class UserController extends Controller
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'password' => Hash::make(Str::random(32)),
             'must_change_password' => true,
             'role' => $request->role,
             'active' => $request->active,
@@ -83,19 +84,27 @@ class UserController extends Controller
 
         $mailEnvoye = false;
         try {
+            $token = Password::broker()->createToken($user);
+            $setPasswordUrl = url(route('password.reset', [
+                'token' => $token,
+                'email' => $user->email,
+            ], false));
+            $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
+
             $user->notify(new IdentifiantsConnexion(
-                $request->password,
-                route('login')
+                $setPasswordUrl,
+                route('login'),
+                $expireMinutes
             ));
             $mailEnvoye = true;
         } catch (\Throwable $e) {
-            Log::warning('Échec envoi identifiants utilisateur '.$user->email.': '.$e->getMessage());
+            Log::warning('Échec envoi invitation utilisateur '.$user->email.': '.$e->getMessage());
         }
 
         if ($mailEnvoye) {
-            alert()->success('Succès', 'Utilisateur créé. Identifiants envoyés par e-mail.');
+            alert()->success('Succès', 'Utilisateur créé. Un e-mail lui a été envoyé pour définir son mot de passe.');
         } else {
-            alert()->warning('Attention', 'Utilisateur créé, mais l’e-mail des identifiants n’a pas pu être envoyé.');
+            alert()->warning('Attention', 'Utilisateur créé, mais l’e-mail d’activation n’a pas pu être envoyé.');
         }
 
         return redirect()->route('users.index');

@@ -11,21 +11,19 @@ Ce compte vous permettra d’accéder aux modules auxquels vous êtes habilité(
 
 **Adresse de connexion :** {{ $user->email }}
 
-**Mot de passe provisoire :** {{ $password }}
+## Définir votre mot de passe
 
-**Lien d’accès :** [Se connecter à la plateforme]({{ $loginUrl }})
+Pour activer votre accès, cliquez sur le bouton ci-dessous afin de **choisir votre mot de passe personnel**.
 
-## Première connexion — obligation de sécurité
+Ce lien est valable **{{ $expireMinutes }} minutes**. Après définition du mot de passe, vous pourrez vous connecter à la plateforme.
 
-Lors de votre **première connexion**, le système vous demandera **impérativement** de modifier ce mot de passe provisoire avant toute utilisation de la plateforme.
-
-Choisissez un mot de passe personnel, confidentiel et suffisamment robuste. Ne le communiquez à personne.
-
-<x-mail::button :url="$loginUrl">
-Accéder à la plateforme
+<x-mail::button :url="$setPasswordUrl">
+Définir mon mot de passe
 </x-mail::button>
 
-Si vous n’êtes pas à l’origine de cette demande ou si vous rencontrez une difficulté de connexion, veuillez contacter immédiatement votre administrateur système.
+Une fois votre mot de passe créé, connectez-vous ici : [{{ $loginUrl }}]({{ $loginUrl }})
+
+Si vous n’êtes pas à l’origine de cette demande ou si le lien a expiré, contactez votre administrateur système.
 
 Cordialement,<br>
 **Équipe Gestion des Fonds**<br>

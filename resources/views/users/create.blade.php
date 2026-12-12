@@ -30,14 +30,7 @@
             <div class="col-md-6">
                 <label class="form-label">Email <span class="text-danger">*</span></label>
                 <input class="form-control" type="email" name="email" value="{{ old('email') }}" placeholder="exemple@domain.com" required>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Mot de passe <span class="text-danger">*</span></label>
-                <input class="form-control" type="password" name="password" placeholder="Mot de passe sécurisé" required>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Confirmer le mot de passe <span class="text-danger">*</span></label>
-                <input class="form-control" type="password" name="password_confirmation" placeholder="Confirmez le mot de passe" required>
+                <small class="text-muted">Un e-mail sera envoyé à cette adresse pour que l’utilisateur définisse son mot de passe.</small>
             </div>
             <div class="col-md-6">
                 <label class="form-label">Rôle <span class="text-danger">*</span></label>

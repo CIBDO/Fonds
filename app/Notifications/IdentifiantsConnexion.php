@@ -11,8 +11,9 @@ class IdentifiantsConnexion extends Notification
     use Queueable;
 
     public function __construct(
-        protected string $passwordEnClair,
+        protected string $setPasswordUrl,
         protected string $loginUrl,
+        protected int $expireMinutes,
     ) {}
 
     public function via(object $notifiable): array
@@ -26,8 +27,9 @@ class IdentifiantsConnexion extends Notification
             ->subject('Accès à la plateforme Gestion des Fonds — DGTCP')
             ->markdown('emails.identifiants-connexion', [
                 'user' => $notifiable,
-                'password' => $this->passwordEnClair,
+                'setPasswordUrl' => $this->setPasswordUrl,
                 'loginUrl' => $this->loginUrl,
+                'expireMinutes' => $this->expireMinutes,
             ]);
     }
 }
