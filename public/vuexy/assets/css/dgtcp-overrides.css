@@ -219,43 +219,48 @@ table.dgtcp-table {
   background: var(--bs-paper-bg);
 }
 
-/* Une seule ligne, centrée, espacement et police d'origine */
+/* Une seule ligne : alignement au début pour éviter la troncature des extrémités
+   (justify-content:center + overflow:hidden coupait Tableau de Bord et Administration) */
 .layout-horizontal .menu-horizontal > .container-fluid {
-  justify-content: center;
+  justify-content: flex-start;
+  overflow: visible;
 }
 
 .layout-horizontal .menu-horizontal .menu-inner {
   flex-wrap: nowrap;
-  justify-content: center;
-  width: auto;
+  justify-content: flex-start;
+  width: 100%;
   max-width: 100%;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
   row-gap: 0;
   column-gap: 0;
-  margin-inline: auto;
+  margin-inline: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 .layout-horizontal .menu-horizontal .menu-inner > .menu-item {
-  flex: 0 1 auto;
-  margin-inline: 0.15rem !important;
+  flex: 0 0 auto;
+  margin-inline: 0.1rem !important;
 }
 
 .layout-horizontal .menu-horizontal .menu-inner > .menu-item > .menu-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   font-weight: 500;
   font-size: inherit;
-  padding-inline: 1rem;
+  padding-inline: 0.75rem;
   white-space: nowrap;
 }
 
 .layout-horizontal .menu-horizontal .menu-inner > .menu-item > .menu-link.menu-toggle {
-  padding-inline-end: calc(1rem + 1.65em);
+  padding-inline-end: calc(0.75rem + 1.65em);
 }
 
 .layout-horizontal .menu-horizontal .menu-inner > .menu-item > .menu-link.menu-toggle::after {
-  inset-inline-end: 0.8rem;
+  inset-inline-end: 0.65rem;
 }
 
 .layout-horizontal .menu-horizontal .menu-inner > .menu-item > .menu-link > div {
