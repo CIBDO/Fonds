@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Notifications\IdentifiantsConnexion;
 use Illuminate\Console\View\Components\Alert;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use App\Models\Poste;
 
 class UserController extends Controller
@@ -68,10 +70,11 @@ class UserController extends Controller
         ]);
 
         $rolesSansPoste = ['accd', 'direction', 'damef', 'admin'];
-        User::create([
+        $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'must_change_password' => true,
             'role' => $request->role,
             'active' => $request->active,
             'poste_id' => in_array($request->role, $rolesSansPoste, true) ? ($request->poste_id ?: null) : $request->poste_id,
@@ -80,7 +83,24 @@ class UserController extends Controller
             'peut_publier_damef' => $request->boolean('peut_publier_damef'),
             'peut_parametrer_damef' => $request->boolean('peut_parametrer_damef'),
         ]);
-        alert()->success('Success', 'Utilisateur créé avec succès.');
+
+        $mailEnvoye = false;
+        try {
+            $user->notify(new IdentifiantsConnexion(
+                $request->password,
+                route('login')
+            ));
+            $mailEnvoye = true;
+        } catch (\Throwable $e) {
+            Log::warning('Échec envoi identifiants utilisateur '.$user->email.': '.$e->getMessage());
+        }
+
+        if ($mailEnvoye) {
+            alert()->success('Succès', 'Utilisateur créé. Identifiants envoyés par e-mail.');
+        } else {
+            alert()->warning('Attention', 'Utilisateur créé, mais l’e-mail des identifiants n’a pas pu être envoyé.');
+        }
+
         return redirect()->route('users.index');
     }
 

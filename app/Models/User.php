@@ -14,6 +14,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'must_change_password',
         'role',
         'active', // Ajout de la gestion du statut actif
         'poste_id',
@@ -32,6 +33,7 @@ class User extends Authenticatable
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'must_change_password' => 'boolean',
         'peut_saisir_pcs' => 'boolean',
         'peut_valider_pcs' => 'boolean',
         'peut_saisir_damef' => 'boolean',

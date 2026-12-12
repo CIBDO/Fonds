@@ -37,7 +37,12 @@ class AuthenticatedSessionController extends Controller
         ]);
     }
 
-    // Redirection après une connexion réussie
+    $request->session()->regenerate();
+
+    if (Auth::user()->must_change_password) {
+        return redirect()->route('password.force.show');
+    }
+
     return redirect()->intended('/dashboard');
 }
 
