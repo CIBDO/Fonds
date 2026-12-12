@@ -68,7 +68,10 @@
                     </div>
 
                     <div class="login-field">
-                        <label for="password">Mot de passe <span class="req" aria-hidden="true">*</span></label>
+                        <div class="login-field-head">
+                            <label for="password">Mot de passe <span class="req" aria-hidden="true">*</span></label>
+                            <a href="{{ route('password.request') }}" class="login-forgot">Mot de passe oublié ?</a>
+                        </div>
                         <div class="login-input-wrap">
                             <input
                                 id="password"
@@ -91,7 +94,6 @@
                             <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
                             <span>Se souvenir de moi</span>
                         </label>
-                        <a href="{{ route('password.request') }}" class="login-forgot">Mot de passe oublié ?</a>
                     </div>
 
                     <button type="submit" class="login-submit" id="login-submit">
