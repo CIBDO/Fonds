@@ -12,16 +12,21 @@
 
 <x-vuexy.card title="Contrôle FNL — Vue d'Ensemble des Paiements" icon="tabler-home">
     <div class="row mb-4 g-3">
-        <div class="col-md-4">
+        <div class="col-md-3">
             <label class="form-label">Recherche globale</label>
             <input type="text" id="filterInput" class="form-control" placeholder="Filtrer par poste, montant...">
         </div>
-        <div class="col-md-4 d-flex align-items-end">
+        <div class="col-md-3 d-flex align-items-end">
             <a href="{{ route('fnl.paiements.index') }}" class="btn btn-success w-100">
                 <i class="icon-base ti tabler-circle-check me-1"></i>Valider les Paiements FNL
             </a>
         </div>
-        <div class="col-md-4 d-flex align-items-end">
+        <div class="col-md-3 d-flex align-items-end">
+            <a href="{{ route('fnl.paiements.retenues-non-versees') }}" class="btn btn-label-danger w-100">
+                <i class="icon-base ti tabler-alert-triangle me-1"></i>Retenues non versées
+            </a>
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
             <a href="{{ route('fnl.paiements.situation-mensuelle') }}" class="btn btn-label-secondary w-100">
                 <i class="icon-base ti tabler-printer me-1"></i>Situation Mensuelle FNL
             </a>

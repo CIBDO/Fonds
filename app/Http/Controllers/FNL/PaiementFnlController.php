@@ -8,6 +8,7 @@ use App\Models\Poste;
 use App\Models\User;
 use App\Notifications\FnlPaiementSoumis;
 use App\Services\ExcelFnlService;
+use App\Services\FnlRetenuesNonVerseesService;
 use App\Services\MailAlerteService;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\RedirectResponse;
@@ -491,6 +492,62 @@ class PaiementFnlController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    public function retenuesNonVersees(Request $request, FnlRetenuesNonVerseesService $service)
+    {
+        $this->autoriserHierarchieFnl();
+
+        try {
+            $donnees = $service->construire($request);
+        } catch (ValidationException $e) {
+            Alert::warning('Attention', collect($e->errors())->flatten()->first() ?: 'Période invalide.');
+
+            return redirect()->route('fnl.paiements.retenues-non-versees');
+        }
+
+        return view('fnl.paiements.retenues-non-versees', $donnees);
+    }
+
+    public function retenuesNonVerseesPdf(Request $request, FnlRetenuesNonVerseesService $service)
+    {
+        $this->autoriserHierarchieFnl();
+
+        try {
+            $donnees = $service->construire($request);
+        } catch (ValidationException $e) {
+            Alert::warning('Attention', collect($e->errors())->flatten()->first() ?: 'Période invalide.');
+
+            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id']));
+        }
+
+        $pdf = PDF::loadView('fnl.pdf.retenues-non-versees', $donnees);
+        $pdf->setPaper('A4', 'landscape');
+
+        return $pdf->download($donnees['nomFichier'].'.pdf');
+    }
+
+    public function retenuesNonVerseesExcel(Request $request, FnlRetenuesNonVerseesService $service): StreamedResponse|RedirectResponse
+    {
+        $this->autoriserHierarchieFnl();
+
+        try {
+            $donnees = $service->construire($request);
+        } catch (ValidationException $e) {
+            Alert::warning('Attention', collect($e->errors())->flatten()->first() ?: 'Période invalide.');
+
+            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id']));
+        }
+
+        return ExcelFnlService::retenuesNonVerseesResponse($donnees, $donnees['nomFichier'].'.xlsx');
+    }
+
+    private function autoriserHierarchieFnl(): void
+    {
+        $user = Auth::user();
+        if (!$this->estValidateur($user)) {
+            abort(403, 'Seul l\'ACCD ou un administrateur peut consulter les retenues FNL non versées.');
+        }
     }
 
     private function utilisateurAutorise()

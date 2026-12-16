@@ -4,6 +4,11 @@
 
 @section('content')
 <div class="d-flex justify-content-end flex-wrap gap-2 mb-4">
+    @if(auth()->user()->hasAnyRole(['accd', 'admin']))
+        <a href="{{ route('fnl.paiements.retenues-non-versees') }}" class="btn btn-label-danger btn-sm">
+            <i class="icon-base ti tabler-alert-triangle me-1"></i>Retenues non versées
+        </a>
+    @endif
     @if(auth()->user()->hasRole('tresorier') && auth()->user()->poste_id)
         <a href="{{ route('fnl.paiements.create') }}" class="btn btn-primary btn-sm">
             <i class="icon-base ti tabler-plus me-1"></i>Nouveau paiement

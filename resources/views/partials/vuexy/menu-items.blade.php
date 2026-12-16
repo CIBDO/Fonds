@@ -83,10 +83,16 @@
     </li>
 
     {{-- 1. Paiement FNL (1er menu ACCD) - lien direct, PAS de toggle pour éviter l'erreur Menu._getItem --}}
-    <li class="menu-item {{ $fnlActive ? 'active' : '' }}">
+    <li class="menu-item {{ request()->routeIs('fnl.paiements.index') || request()->routeIs('fnl.paiements.show') || request()->routeIs('fnl.paiements.situation-mensuelle') ? 'active' : '' }}">
         <a href="{{ route('fnl.paiements.index') }}" class="menu-link">
             <i class="menu-icon icon-base ti tabler-home"></i>
             <div>Paiements FNL</div>
+        </a>
+    </li>
+    <li class="menu-item {{ request()->routeIs('fnl.paiements.retenues-non-versees*') ? 'active' : '' }}">
+        <a href="{{ route('fnl.paiements.retenues-non-versees') }}" class="menu-link">
+            <i class="menu-icon icon-base ti tabler-alert-triangle"></i>
+            <div>Retenues non versées</div>
         </a>
     </li>
 
@@ -370,6 +376,11 @@
             <li class="menu-item {{ request()->routeIs('fnl.paiements.index') || request()->routeIs('fnl.paiements.show') ? 'active' : '' }}">
                 <a href="{{ route('fnl.paiements.index') }}" class="menu-link"><div>Paiements</div></a>
             </li>
+            @if (Auth::user()->hasRole('admin'))
+                <li class="menu-item {{ request()->routeIs('fnl.paiements.retenues-non-versees*') ? 'active' : '' }}">
+                    <a href="{{ route('fnl.paiements.retenues-non-versees') }}" class="menu-link"><div>Retenues non versées</div></a>
+                </li>
+            @endif
         </ul>
     </li>
     @endif

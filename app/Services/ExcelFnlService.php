@@ -152,6 +152,108 @@ class ExcelFnlService
         ]);
     }
 
+    /**
+     * État des postes n'ayant pas versé la retenue FNL sur une plage de dates.
+     *
+     * @param  array<string, mixed>  $donnees
+     */
+    public static function retenuesNonVerseesResponse(array $donnees, string $filename): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getDefaultStyle()->getFont()->setSize(self::TAILLE_POLICE);
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Non versées');
+        $derniereCol = 'F';
+
+        $r = 1;
+        $sheet->setCellValue("A{$r}", 'RETENUES FNL NON VERSÉES '.$donnees['periodeLibelle']);
+        self::ligneCentree($sheet, $r, $derniereCol, 14, true);
+        $r++;
+
+        $sheet->setCellValue("A{$r}", (string) $donnees['intituleOfficiel']);
+        self::ligneCentree($sheet, $r, $derniereCol, self::TAILLE_POLICE, false);
+        $r++;
+
+        if (!empty($donnees['regionLibelle'])) {
+            $sheet->setCellValue("A{$r}", (string) $donnees['regionLibelle']);
+            self::ligneCentree($sheet, $r, $derniereCol, self::TAILLE_POLICE, false);
+            $r++;
+        }
+
+        $sheet->setCellValue("A{$r}", 'Mois contrôlés : '.$donnees['moisCouvertsLibelle']);
+        self::ligneCentree($sheet, $r, $derniereCol, self::TAILLE_POLICE, false);
+        $r += 2;
+
+        $entete = ['POSTE SUPÉRIEUR', 'POSTE / RP', 'TYPE', 'MOIS NON VERSÉS', 'NB MOIS', 'SITUATION'];
+        $sheet->fromArray([$entete], null, "A{$r}");
+        $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('FFF0F0F0');
+        $debutTableau = $r;
+        $r++;
+
+        $lignes = $donnees['lignes'] ?? [];
+        if ($lignes === []) {
+            $sheet->setCellValue("A{$r}", 'Tous les postes ont versé la retenue FNL pour les mois contrôlés.');
+            $sheet->mergeCells("A{$r}:{$derniereCol}{$r}");
+            $r++;
+        }
+
+        foreach ($lignes as $ligne) {
+            if (($ligne['type'] ?? '') === 'section') {
+                $sheet->setCellValue("A{$r}", (string) $ligne['libelle']);
+                $sheet->mergeCells("A{$r}:{$derniereCol}{$r}");
+                $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
+                $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFill()
+                    ->setFillType(Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB('FFCFE8F3');
+                $sheet->getStyle("A{$r}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            } else {
+                $sheet->fromArray([[
+                    (string) ($ligne['superieur'] ?? ''),
+                    (string) ($ligne['libelle'] ?? ''),
+                    !empty($ligne['est_rp']) ? 'RP' : 'Poste supérieur',
+                    (string) ($ligne['mois_manquants_libelle'] ?? ''),
+                    (int) ($ligne['nb_manquants'] ?? 0),
+                    (string) ($ligne['situation_libelle'] ?? ''),
+                ]], null, "A{$r}");
+            }
+            $r++;
+        }
+
+        $sheet->fromArray([[
+            'TOTAL POSTES EN DÉFAUT',
+            (int) ($donnees['nbDefaut'] ?? 0),
+            '',
+            'Mois manquants : '.(int) ($donnees['nbMoisManquants'] ?? 0),
+            '',
+            'Postes à jour : '.(int) ($donnees['nbAJour'] ?? 0).' / '.(int) ($donnees['nbAttendus'] ?? 0),
+        ]], null, "A{$r}");
+        $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
+        $finTableau = $r;
+
+        $sheet->getStyle("A{$debutTableau}:{$derniereCol}{$finTableau}")
+            ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A{$debutTableau}:{$derniereCol}{$finTableau}")
+            ->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
+
+        $sheet->getColumnDimension('A')->setWidth(28);
+        $sheet->getColumnDimension('B')->setWidth(28);
+        $sheet->getColumnDimension('C')->setWidth(18);
+        $sheet->getColumnDimension('D')->setWidth(55);
+        $sheet->getColumnDimension('E')->setWidth(12);
+        $sheet->getColumnDimension('F')->setWidth(22);
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
     private static function ligneCentree($sheet, int $ligne, string $derniereCol, int $taille, bool $gras): void
     {
         $sheet->mergeCells("A{$ligne}:{$derniereCol}{$ligne}");

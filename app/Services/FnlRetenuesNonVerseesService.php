@@ -1,0 +1,423 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PaiementFnl;
+use App\Models\Poste;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class FnlRetenuesNonVerseesService
+{
+    public const MAX_MOIS = 60;
+
+    /**
+     * Entités hors circuit de versement FNL (pas des postes comptables).
+     *
+     * @var array<int, string>
+     */
+    private const POSTES_HORS_FNL = [
+        'ACCD',
+        'ACCT',
+        'ADMIN',
+        'CIFP',
+        'CORRESPONDANT INFORMATIQUE',
+        'DAMEF',
+    ];
+
+    /**
+     * Construit l'état des postes n'ayant pas versé la retenue FNL
+     * pour chaque mois couvert par la plage de dates.
+     *
+     * Un versement est considéré effectué dès qu'un paiement soumis
+     * ou validé existe pour le poste et le mois. Un paiement rejeté
+     * reste un défaut de versement.
+     *
+     * @return array<string, mixed>
+     */
+    public function construire(Request $request): array
+    {
+        [$dateDebut, $dateFin] = $this->resoudrePeriode($request);
+        $periodes = $this->periodesCouvertes($dateDebut, $dateFin);
+
+        $posteFiltre = null;
+        if ($request->filled('poste_id')) {
+            $posteFiltre = Poste::with(['parent', 'recettesPerceptions'])->find($request->integer('poste_id'));
+            if (!$posteFiltre) {
+                throw ValidationException::withMessages([
+                    'poste_id' => 'Le poste sélectionné est introuvable.',
+                ]);
+            }
+            if (!$this->posteEstSoumisAuFnl($posteFiltre)) {
+                throw ValidationException::withMessages([
+                    'poste_id' => 'Ce poste n\'est pas soumis au versement de la retenue FNL.',
+                ]);
+            }
+        }
+
+        $postes = $this->postesConcernes($posteFiltre);
+        $posteIds = $postes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $paiements = $this->paiementsDeLaPeriode($posteIds, $periodes);
+        $verses = $this->indexVersements($paiements->whereIn('statut', ['soumis', 'valide']));
+        $rejetes = $this->indexVersements($paiements->where('statut', 'rejete'));
+
+        $lignes = [];
+        $nbAttendus = $postes->count();
+        $nbAJour = 0;
+        $nbDefaut = 0;
+        $nbMoisManquants = 0;
+        $nbAucun = 0;
+        $nbPartiel = 0;
+        $nbRejete = 0;
+
+        $parRacine = $postes->groupBy(function (Poste $poste) {
+            if ($poste->isRp()) {
+                return (int) ($poste->parent_id ?? $poste->id);
+            }
+
+            return (int) $poste->id;
+        });
+
+        $racineIds = $parRacine->keys()->map(fn ($id) => (int) $id)->filter()->values();
+        $racines = Poste::query()
+            ->whereIn('id', $racineIds->all())
+            ->orderBy('nom')
+            ->get()
+            ->keyBy('id');
+
+        $ordreRacines = $racines->keys()->all();
+        foreach ($racineIds as $racineId) {
+            if (!$racines->has($racineId)) {
+                $ordreRacines[] = $racineId;
+            }
+        }
+
+        foreach ($ordreRacines as $racineId) {
+            $groupe = $parRacine->get($racineId, collect())
+                ->sortBy(fn (Poste $p) => [$p->isRp() ? 1 : 0, $p->nom])
+                ->values();
+            $racine = $racines->get($racineId) ?? $groupe->first();
+            if (!$racine) {
+                continue;
+            }
+
+            $lignesGroupe = [];
+            foreach ($groupe as $poste) {
+                $manquants = [];
+                $aUnRejet = false;
+
+                foreach ($periodes as $periode) {
+                    $cle = $this->cleVersement((int) $poste->id, $periode['mois'], $periode['annee']);
+                    if (isset($verses[$cle])) {
+                        continue;
+                    }
+
+                    $rejete = $rejetes[$cle] ?? null;
+                    if ($rejete) {
+                        $aUnRejet = true;
+                    }
+
+                    $manquants[] = [
+                        'mois' => $periode['mois'],
+                        'annee' => $periode['annee'],
+                        'libelle' => $periode['libelle'],
+                        'rejete' => $rejete !== null,
+                        'motif_rejet' => $rejete?->motif_rejet,
+                    ];
+                }
+
+                if ($manquants === []) {
+                    $nbAJour++;
+                    continue;
+                }
+
+                $nbDefaut++;
+                $nbMoisManquants += count($manquants);
+
+                $situation = match (true) {
+                    count($manquants) === count($periodes) && $aUnRejet => 'rejete',
+                    count($manquants) === count($periodes) => 'aucun',
+                    default => 'partiel',
+                };
+
+                match ($situation) {
+                    'rejete' => $nbRejete++,
+                    'aucun' => $nbAucun++,
+                    default => $nbPartiel++,
+                };
+
+                $lignesGroupe[] = [
+                    'type' => 'ligne',
+                    'poste' => $poste,
+                    'poste_id' => (int) $poste->id,
+                    'libelle' => $poste->libelleAffiche(),
+                    'est_rp' => $poste->isRp(),
+                    'superieur' => $poste->isRp() ? ($poste->parent?->libelleAffiche() ?? $racine->libelleAffiche()) : $poste->libelleAffiche(),
+                    'mois_manquants' => $manquants,
+                    'mois_manquants_libelle' => collect($manquants)->pluck('libelle')->implode(', '),
+                    'nb_manquants' => count($manquants),
+                    'nb_attendus' => count($periodes),
+                    'situation' => $situation,
+                    'situation_libelle' => match ($situation) {
+                        'rejete' => 'Paiement rejeté',
+                        'aucun' => 'Aucun versement',
+                        default => 'Versement partiel',
+                    },
+                ];
+            }
+
+            if ($lignesGroupe === []) {
+                continue;
+            }
+
+            $lignes[] = [
+                'type' => 'section',
+                'libelle' => $racine->intitulePourEntete(),
+                'poste_id' => (int) $racine->id,
+            ];
+            foreach ($lignesGroupe as $ligne) {
+                $lignes[] = $ligne;
+            }
+        }
+
+        $periodeLibelle = 'DU '.$dateDebut->format('d/m/Y').' AU '.$dateFin->format('d/m/Y');
+        $moisCouvertsLibelle = collect($periodes)->pluck('libelle')->implode(', ');
+        $nomFichier = 'Retenues_FNL_non_versees_'.$dateDebut->format('Ymd').'_'.$dateFin->format('Ymd');
+
+        return [
+            'dateDebut' => $dateDebut->toDateString(),
+            'dateFin' => $dateFin->toDateString(),
+            'dateDebutAffiche' => $dateDebut->format('d/m/Y'),
+            'dateFinAffiche' => $dateFin->format('d/m/Y'),
+            'periodeLibelle' => $periodeLibelle,
+            'moisCouverts' => $periodes,
+            'moisCouvertsLibelle' => $moisCouvertsLibelle,
+            'nbMoisCouverts' => count($periodes),
+            'posteFiltre' => $posteFiltre,
+            'postes' => $this->postesPourFiltres(),
+            'lignes' => $lignes,
+            'nbAttendus' => $nbAttendus,
+            'nbAJour' => $nbAJour,
+            'nbDefaut' => $nbDefaut,
+            'nbMoisManquants' => $nbMoisManquants,
+            'nbAucun' => $nbAucun,
+            'nbPartiel' => $nbPartiel,
+            'nbRejete' => $nbRejete,
+            'nomFichier' => $nomFichier,
+            'intituleOfficiel' => 'DIRECTION GÉNÉRALE DU TRÉSOR ET DE LA COMPTABILITÉ PUBLIQUE',
+            'regionLibelle' => $posteFiltre
+                ? ($posteFiltre->isSuperieur()
+                    ? $posteFiltre->libelleAffiche().' et ses recettes-perceptions'
+                    : $posteFiltre->libelleAffiche())
+                : 'Tous les postes',
+        ];
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function resoudrePeriode(Request $request): array
+    {
+        if ($request->filled('date_debut') || $request->filled('date_fin')) {
+            if (!$request->filled('date_debut') || !$request->filled('date_fin')) {
+                throw ValidationException::withMessages([
+                    'date_debut' => 'Indiquez la date de début et la date de fin.',
+                ]);
+            }
+
+            try {
+                $debut = Carbon::parse($request->input('date_debut'))->startOfDay();
+                $fin = Carbon::parse($request->input('date_fin'))->startOfDay();
+            } catch (\Throwable) {
+                throw ValidationException::withMessages([
+                    'date_debut' => 'Les dates saisies sont invalides.',
+                ]);
+            }
+
+            if ($fin->lt($debut)) {
+                throw ValidationException::withMessages([
+                    'date_fin' => 'La date de fin doit être postérieure ou égale à la date de début.',
+                ]);
+            }
+        } else {
+            [$debut, $fin] = $this->periodeParDefaut();
+        }
+
+        if ($debut->lt(Carbon::create(2020, 1, 1))) {
+            throw ValidationException::withMessages([
+                'date_debut' => 'La période commence au plus tôt le 01/01/2020.',
+            ]);
+        }
+
+        $nbMois = (int) $debut->copy()->startOfMonth()->diffInMonths($fin->copy()->startOfMonth()) + 1;
+        if ($nbMois > self::MAX_MOIS) {
+            throw ValidationException::withMessages([
+                'date_fin' => 'La plage ne peut pas dépasser '.self::MAX_MOIS.' mois.',
+            ]);
+        }
+
+        return [$debut, $fin];
+    }
+
+    /**
+     * Par défaut : du 1er janvier jusqu'à la fin du mois précédent
+     * (le mois en cours n'est pas encore clos).
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function periodeParDefaut(): array
+    {
+        $fin = Carbon::today()->subMonthNoOverflow()->endOfMonth()->startOfDay();
+
+        return [
+            $fin->copy()->startOfYear(),
+            $fin,
+        ];
+    }
+
+    /**
+     * @return array<int, array{mois:int, annee:int, libelle:string}>
+     */
+    private function periodesCouvertes(Carbon $debut, Carbon $fin): array
+    {
+        $moisList = PaiementFnl::moisList();
+        $cursor = $debut->copy()->startOfMonth();
+        $limite = $fin->copy()->startOfMonth();
+        $periodes = [];
+
+        while ($cursor->lte($limite)) {
+            $mois = (int) $cursor->month;
+            $annee = (int) $cursor->year;
+            $periodes[] = [
+                'mois' => $mois,
+                'annee' => $annee,
+                'libelle' => ($moisList[$mois] ?? (string) $mois).' '.$annee,
+            ];
+            $cursor->addMonth();
+        }
+
+        return $periodes;
+    }
+
+    /**
+     * @return Collection<int, Poste>
+     */
+    private function postesConcernes(?Poste $posteFiltre): Collection
+    {
+        $query = Poste::with('parent')
+            ->orderByRaw('COALESCE(parent_id, id)')
+            ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
+            ->orderBy('nom');
+
+        $this->restreindreAuxPostesFnl($query);
+
+        if ($posteFiltre) {
+            if ($posteFiltre->isRp()) {
+                $query->where('id', $posteFiltre->id);
+            } else {
+                $ids = collect([(int) $posteFiltre->id])
+                    ->merge($posteFiltre->recettesPerceptions->pluck('id')->map(fn ($id) => (int) $id))
+                    ->unique()
+                    ->values()
+                    ->all();
+                $query->whereIn('id', $ids);
+            }
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * @return Collection<int, Poste>
+     */
+    public function postesPourFiltres(): Collection
+    {
+        $query = Poste::with('parent')->orderBy('type')->orderBy('nom');
+        $this->restreindreAuxPostesFnl($query);
+
+        return $query->get();
+    }
+
+    private function posteEstSoumisAuFnl(Poste $poste): bool
+    {
+        $nom = mb_strtoupper((string) $poste->nom);
+        if ($poste->isRp()) {
+            $parentNom = mb_strtoupper((string) ($poste->parent?->nom ?? ''));
+
+            return $parentNom !== '' && !in_array($parentNom, self::POSTES_HORS_FNL, true);
+        }
+
+        return !in_array($nom, self::POSTES_HORS_FNL, true);
+    }
+
+    private function restreindreAuxPostesFnl($query): void
+    {
+        $horsFnl = self::POSTES_HORS_FNL;
+
+        $query->where(function ($q) use ($horsFnl) {
+            $q->where(function ($superieur) use ($horsFnl) {
+                $superieur->where('type', Poste::TYPE_SUPERIEUR)
+                    ->whereNotIn(DB::raw('UPPER(nom)'), $horsFnl);
+            })->orWhere(function ($rp) use ($horsFnl) {
+                $rp->where('type', Poste::TYPE_RP)
+                    ->whereHas('parent', function ($parent) use ($horsFnl) {
+                        $parent->whereNotIn(DB::raw('UPPER(nom)'), $horsFnl);
+                    });
+            });
+        });
+    }
+
+    /**
+     * @param  array<int, int>  $posteIds
+     * @param  array<int, array{mois:int, annee:int, libelle:string}>  $periodes
+     * @return Collection<int, PaiementFnl>
+     */
+    private function paiementsDeLaPeriode(array $posteIds, array $periodes): Collection
+    {
+        if ($posteIds === [] || $periodes === []) {
+            return collect();
+        }
+
+        $annees = collect($periodes)->pluck('annee')->unique()->values()->all();
+        $cles = collect($periodes)
+            ->map(fn ($p) => $p['annee'].'-'.$p['mois'])
+            ->all();
+
+        return PaiementFnl::query()
+            ->whereIn('poste_id', $posteIds)
+            ->whereIn('annee', $annees)
+            ->whereIn('statut', ['soumis', 'valide', 'rejete'])
+            ->orderByDesc('date_saisie')
+            ->get()
+            ->filter(fn (PaiementFnl $p) => in_array($p->annee.'-'.$p->mois, $cles, true))
+            ->values();
+    }
+
+    /**
+     * Dernier paiement par poste + mois + année.
+     *
+     * @param  Collection<int, PaiementFnl>  $paiements
+     * @return array<string, PaiementFnl>
+     */
+    private function indexVersements(Collection $paiements): array
+    {
+        $index = [];
+        foreach ($paiements as $paiement) {
+            $cle = $this->cleVersement((int) $paiement->poste_id, (int) $paiement->mois, (int) $paiement->annee);
+            if (!isset($index[$cle])) {
+                $index[$cle] = $paiement;
+            }
+        }
+
+        return $index;
+    }
+
+    private function cleVersement(int $posteId, int $mois, int $annee): string
+    {
+        return $posteId.'-'.$annee.'-'.$mois;
+    }
+}

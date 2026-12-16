@@ -450,6 +450,9 @@ Route::middleware(['auth'])->prefix('fnl')->name('fnl.')->group(function () {
         Route::get('situation-mensuelle', 'situationMensuelle')->name('situation-mensuelle');
         Route::get('situation-mensuelle/excel', 'situationMensuelleExcel')->name('situation-mensuelle-excel');
         Route::get('export-excel', 'exportExcel')->name('export-excel');
+        Route::get('retenues-non-versees', 'retenuesNonVersees')->name('retenues-non-versees');
+        Route::get('retenues-non-versees/pdf', 'retenuesNonVerseesPdf')->name('retenues-non-versees-pdf');
+        Route::get('retenues-non-versees/excel', 'retenuesNonVerseesExcel')->name('retenues-non-versees-excel');
         Route::get('{paiement}/preuve', 'preuve')->name('preuve');
         Route::get('{paiement}', 'show')->name('show');
         Route::get('{paiement}/edit', 'edit')->name('edit');
