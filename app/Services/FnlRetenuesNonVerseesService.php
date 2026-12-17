@@ -7,7 +7,7 @@ use App\Models\Poste;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class FnlRetenuesNonVerseesService
@@ -26,6 +26,8 @@ class FnlRetenuesNonVerseesService
         'CIFP',
         'CORRESPONDANT INFORMATIQUE',
         'DAMEF',
+        'DIRECTION',
+        'DIRECTION GENERALE',
     ];
 
     /**
@@ -164,8 +166,8 @@ class FnlRetenuesNonVerseesService
                     'situation' => $situation,
                     'situation_libelle' => match ($situation) {
                         'rejete' => 'Paiement rejeté',
-                        'aucun' => 'Aucun versement',
-                        default => 'Versement partiel',
+                        'aucun' => 'Non à jour',
+                        default => 'À jour',
                     },
                 ];
             }
@@ -308,27 +310,28 @@ class FnlRetenuesNonVerseesService
      */
     private function postesConcernes(?Poste $posteFiltre): Collection
     {
-        $query = Poste::with('parent')
+        $postes = Poste::with('parent')
             ->orderByRaw('COALESCE(parent_id, id)')
             ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
-            ->orderBy('nom');
-
-        $this->restreindreAuxPostesFnl($query);
+            ->orderBy('nom')
+            ->get()
+            ->filter(fn (Poste $poste) => !$this->posteHorsFnl($poste))
+            ->values();
 
         if ($posteFiltre) {
             if ($posteFiltre->isRp()) {
-                $query->where('id', $posteFiltre->id);
+                $postes = $postes->where('id', $posteFiltre->id)->values();
             } else {
                 $ids = collect([(int) $posteFiltre->id])
                     ->merge($posteFiltre->recettesPerceptions->pluck('id')->map(fn ($id) => (int) $id))
                     ->unique()
                     ->values()
                     ->all();
-                $query->whereIn('id', $ids);
+                $postes = $postes->whereIn('id', $ids)->values();
             }
         }
 
-        return $query->get();
+        return $postes;
     }
 
     /**
@@ -336,39 +339,48 @@ class FnlRetenuesNonVerseesService
      */
     public function postesPourFiltres(): Collection
     {
-        $query = Poste::with('parent')->orderBy('type')->orderBy('nom');
-        $this->restreindreAuxPostesFnl($query);
-
-        return $query->get();
+        return Poste::with('parent')
+            ->orderBy('type')
+            ->orderBy('nom')
+            ->get()
+            ->filter(fn (Poste $poste) => !$this->posteHorsFnl($poste))
+            ->values();
     }
 
     private function posteEstSoumisAuFnl(Poste $poste): bool
     {
-        $nom = mb_strtoupper((string) $poste->nom);
-        if ($poste->isRp()) {
-            $parentNom = mb_strtoupper((string) ($poste->parent?->nom ?? ''));
-
-            return $parentNom !== '' && !in_array($parentNom, self::POSTES_HORS_FNL, true);
-        }
-
-        return !in_array($nom, self::POSTES_HORS_FNL, true);
+        return !$this->posteHorsFnl($poste);
     }
 
-    private function restreindreAuxPostesFnl($query): void
+    /**
+     * Un poste est hors circuit FNL s'il figure lui-même parmi les entités
+     * administratives exclues, ou, pour une recette-perception, si son poste
+     * supérieur en fait partie.
+     */
+    private function posteHorsFnl(Poste $poste): bool
     {
-        $horsFnl = self::POSTES_HORS_FNL;
+        if ($this->nomHorsFnl((string) $poste->nom)) {
+            return true;
+        }
 
-        $query->where(function ($q) use ($horsFnl) {
-            $q->where(function ($superieur) use ($horsFnl) {
-                $superieur->where('type', Poste::TYPE_SUPERIEUR)
-                    ->whereNotIn(DB::raw('UPPER(nom)'), $horsFnl);
-            })->orWhere(function ($rp) use ($horsFnl) {
-                $rp->where('type', Poste::TYPE_RP)
-                    ->whereHas('parent', function ($parent) use ($horsFnl) {
-                        $parent->whereNotIn(DB::raw('UPPER(nom)'), $horsFnl);
-                    });
-            });
-        });
+        return $poste->isRp()
+            && $poste->parent !== null
+            && $this->nomHorsFnl((string) $poste->parent->nom);
+    }
+
+    private function nomHorsFnl(string $nom): bool
+    {
+        $normalise = $this->normaliserNom($nom);
+
+        return $normalise !== '' && in_array($normalise, self::POSTES_HORS_FNL, true);
+    }
+
+    private function normaliserNom(string $valeur): string
+    {
+        $normalise = mb_strtoupper(Str::ascii(trim($valeur)), 'UTF-8');
+        $normalise = preg_replace('/[^A-Z0-9]+/', ' ', $normalise) ?? '';
+
+        return trim(preg_replace('/\s+/', ' ', $normalise) ?? '');
     }
 
     /**

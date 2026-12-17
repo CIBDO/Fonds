@@ -135,7 +135,7 @@
             <tr>
                 <th style="width: 22%;">POSTE / RP</th>
                 <th style="width: 14%;">TYPE</th>
-                <th style="width: 40%;">MOIS NON VERSÉS</th>
+                <th style="width: 40%;">PAIEMENTS MENSUELS NON ENVOYÉS</th>
                 <th style="width: 10%;">NB</th>
                 <th style="width: 14%;">SITUATION</th>
             </tr>

@@ -95,7 +95,7 @@
     <div class="col-md-3">
         <div class="card bg-label-warning text-center p-3 h-100">
             <div class="h3 mb-1">{{ $nbMoisManquants }}</div>
-            <small>Mois non versé(s)</small>
+            <small>Paiements mensuels non envoyés</small>
         </div>
     </div>
     <div class="col-md-3">
@@ -131,7 +131,7 @@
                 <tr>
                     <th>Poste / RP</th>
                     <th>Type</th>
-                    <th>Mois non versés</th>
+                    <th>Paiements mensuels non envoyés</th>
                     <th class="text-center">Nb</th>
                     <th>Situation</th>
                 </tr>
