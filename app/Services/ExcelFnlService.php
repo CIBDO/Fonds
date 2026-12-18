@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -163,11 +165,15 @@ class ExcelFnlService
         $spreadsheet->getDefaultStyle()->getFont()->setSize(self::TAILLE_POLICE);
 
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Non versées');
+        $sheet->setTitle(match ($donnees['situationFiltre'] ?? 'defaut') {
+            'a_jour' => 'À jour',
+            'tous' => 'Situation',
+            default => 'Non versées',
+        });
         $derniereCol = 'F';
 
         $r = 1;
-        $sheet->setCellValue("A{$r}", 'RETENUES FNL NON VERSÉES '.$donnees['periodeLibelle']);
+        $sheet->setCellValue("A{$r}", ($donnees['titreEtat'] ?? 'RETENUES FNL NON VERSÉES').' '.$donnees['periodeLibelle']);
         self::ligneCentree($sheet, $r, $derniereCol, 14, true);
         $r++;
 
@@ -185,7 +191,7 @@ class ExcelFnlService
         self::ligneCentree($sheet, $r, $derniereCol, self::TAILLE_POLICE, false);
         $r += 2;
 
-        $entete = ['POSTE SUPÉRIEUR', 'POSTE / RP', 'TYPE', 'MOIS NON VERSÉS', 'NB MOIS', 'SITUATION'];
+        $entete = ['POSTE SUPÉRIEUR', 'POSTE / RP', 'TYPE', 'ÉTAT DES PAIEMENTS MENSUELS', 'NB À JOUR / CONTRÔLÉS', 'SITUATION'];
         $sheet->fromArray([$entete], null, "A{$r}");
         $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
         $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFill()
@@ -196,7 +202,10 @@ class ExcelFnlService
 
         $lignes = $donnees['lignes'] ?? [];
         if ($lignes === []) {
-            $sheet->setCellValue("A{$r}", 'Tous les postes ont versé la retenue FNL pour les mois contrôlés.');
+            $vide = ($donnees['situationFiltre'] ?? 'defaut') === 'a_jour'
+                ? 'Aucun poste à jour pour les mois contrôlés.'
+                : 'Tous les postes ont versé la retenue FNL pour les mois contrôlés.';
+            $sheet->setCellValue("A{$r}", $vide);
             $sheet->mergeCells("A{$r}:{$derniereCol}{$r}");
             $r++;
         }
@@ -215,24 +224,16 @@ class ExcelFnlService
                     (string) ($ligne['superieur'] ?? ''),
                     (string) ($ligne['libelle'] ?? ''),
                     !empty($ligne['est_rp']) ? 'RP' : 'Poste supérieur',
-                    (string) ($ligne['mois_manquants_libelle'] ?? ''),
-                    (int) ($ligne['nb_manquants'] ?? 0),
+                    '',
+                    (int) ($ligne['nb_verses'] ?? 0).' / '.(int) ($ligne['nb_attendus'] ?? 0),
                     (string) ($ligne['situation_libelle'] ?? ''),
                 ]], null, "A{$r}");
+                $sheet->setCellValue("D{$r}", self::etatMoisRichText($ligne['etat_mois'] ?? []));
             }
             $r++;
         }
 
-        $sheet->fromArray([[
-            'TOTAL POSTES EN DÉFAUT',
-            (int) ($donnees['nbDefaut'] ?? 0),
-            '',
-            'Mois manquants : '.(int) ($donnees['nbMoisManquants'] ?? 0),
-            '',
-            'Postes à jour : '.(int) ($donnees['nbAJour'] ?? 0).' / '.(int) ($donnees['nbAttendus'] ?? 0),
-        ]], null, "A{$r}");
-        $sheet->getStyle("A{$r}:{$derniereCol}{$r}")->getFont()->setBold(true);
-        $finTableau = $r;
+        $finTableau = $r - 1;
 
         $sheet->getStyle("A{$debutTableau}:{$derniereCol}{$finTableau}")
             ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -252,6 +253,36 @@ class ExcelFnlService
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    /**
+     * État des mois contrôlés sous forme de texte enrichi : mois versés en vert,
+     * mois non envoyés en orange, mois rejetés en rouge.
+     *
+     * @param  array<int, array{libelle:string, etat:string}>  $etatMois
+     */
+    private static function etatMoisRichText(array $etatMois): RichText
+    {
+        $rich = new RichText();
+        $dernier = count($etatMois) - 1;
+
+        foreach (array_values($etatMois) as $i => $mois) {
+            $libelle = (string) $mois['libelle'].($mois['etat'] === 'rejete' ? ' (rejeté)' : '');
+            if ($i < $dernier) {
+                $libelle .= ', ';
+            }
+
+            [$couleur, $gras] = match ($mois['etat']) {
+                'verse' => ['FF1E7E34', false],
+                'rejete' => ['FFC0392B', true],
+                default => ['FFB35C00', true],
+            };
+
+            $run = $rich->createTextRun($libelle);
+            $run->getFont()->setColor(new Color($couleur))->setBold($gras);
+        }
+
+        return $rich;
     }
 
     private static function ligneCentree($sheet, int $ligne, string $derniereCol, int $taille, bool $gras): void

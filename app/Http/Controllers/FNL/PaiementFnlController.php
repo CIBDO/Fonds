@@ -518,7 +518,7 @@ class PaiementFnlController extends Controller
         } catch (ValidationException $e) {
             Alert::warning('Attention', collect($e->errors())->flatten()->first() ?: 'Période invalide.');
 
-            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id']));
+            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id', 'situation']));
         }
 
         $pdf = PDF::loadView('fnl.pdf.retenues-non-versees', $donnees);
@@ -536,7 +536,7 @@ class PaiementFnlController extends Controller
         } catch (ValidationException $e) {
             Alert::warning('Attention', collect($e->errors())->flatten()->first() ?: 'Période invalide.');
 
-            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id']));
+            return redirect()->route('fnl.paiements.retenues-non-versees', $request->only(['date_debut', 'date_fin', 'poste_id', 'situation']));
         }
 
         return ExcelFnlService::retenuesNonVerseesResponse($donnees, $donnees['nomFichier'].'.xlsx');

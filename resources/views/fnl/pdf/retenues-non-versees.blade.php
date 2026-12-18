@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Retenues FNL non versées {{ $periodeLibelle }}</title>
+    <title>{{ $titreEtat }} {{ $periodeLibelle }}</title>
     <style>
         @page {
             size: A4 landscape;
@@ -79,17 +79,24 @@
             font-size: 12px;
         }
 
+        .etat-badge {
+            display: inline-block;
+            padding: 1px 5px;
+            margin: 1px;
+            border-radius: 3px;
+            font-size: 11px;
+        }
+
+        .etat-verse { background-color: #d1f2d1; border: 1px solid #8ccf8c; color: #1b5e20; }
+        .etat-manquant { background-color: #ffe8cc; border: 1px solid #f0b06a; color: #8a4b00; }
+        .etat-rejete { background-color: #f8d7da; border: 1px solid #e08a92; color: #842029; }
+
         .text-left { text-align: left; }
 
         .section-row td {
             background-color: #cfe8f3;
             font-weight: bold;
             text-align: center;
-        }
-
-        .total-row {
-            background-color: #f5f5f5;
-            font-weight: bold;
         }
 
         .signature-block {
@@ -122,7 +129,7 @@
     </div>
 
     <div class="main-title">
-        RETENUES FNL NON VERSÉES
+        {{ $titreEtat }}
     </div>
     <div class="etat-titre">{{ $periodeLibelle }}</div>
     @if(!empty($regionLibelle))
@@ -135,7 +142,7 @@
             <tr>
                 <th style="width: 22%;">POSTE / RP</th>
                 <th style="width: 14%;">TYPE</th>
-                <th style="width: 40%;">PAIEMENTS MENSUELS NON ENVOYÉS</th>
+                <th style="width: 40%;">ÉTAT DES PAIEMENTS MENSUELS</th>
                 <th style="width: 10%;">NB</th>
                 <th style="width: 14%;">SITUATION</th>
             </tr>
@@ -150,23 +157,28 @@
                     <tr>
                         <td class="text-left">{{ $ligne['libelle'] }}</td>
                         <td>{{ !empty($ligne['est_rp']) ? 'RP' : 'Poste supérieur' }}</td>
-                        <td class="text-left">{{ $ligne['mois_manquants_libelle'] }}</td>
-                        <td>{{ $ligne['nb_manquants'] }} / {{ $ligne['nb_attendus'] }}</td>
+                        <td class="text-left">
+                            @foreach($ligne['etat_mois'] as $moisEtat)
+                                <span class="etat-badge {{ match($moisEtat['etat']) { 'verse' => 'etat-verse', 'rejete' => 'etat-rejete', default => 'etat-manquant' } }}">
+                                    {{ $moisEtat['libelle'] }}@if($moisEtat['etat'] === 'rejete') (rejeté)@endif
+                                </span>
+                            @endforeach
+                        </td>
+                        <td>{{ $ligne['nb_verses'] }} / {{ $ligne['nb_attendus'] }}</td>
                         <td>{{ $ligne['situation_libelle'] }}</td>
                     </tr>
                 @endif
             @empty
                 <tr>
-                    <td colspan="5">Tous les postes ont versé la retenue FNL pour les mois contrôlés.</td>
+                    <td colspan="5">
+                        @if($situationFiltre === 'a_jour')
+                            Aucun poste à jour pour les mois contrôlés.
+                        @else
+                            Tous les postes ont versé la retenue FNL pour les mois contrôlés.
+                        @endif
+                    </td>
                 </tr>
             @endforelse
-            <tr class="total-row">
-                <td class="text-left">TOTAL POSTES EN DÉFAUT</td>
-                <td>{{ $nbDefaut }}</td>
-                <td class="text-left">Mois manquants : {{ $nbMoisManquants }}</td>
-                <td></td>
-                <td>À jour : {{ $nbAJour }} / {{ $nbAttendus }}</td>
-            </tr>
         </tbody>
     </table>
 

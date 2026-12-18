@@ -14,6 +14,15 @@ class FnlRetenuesNonVerseesService
 {
     public const MAX_MOIS = 60;
 
+    public const SITUATION_DEFAUT = 'defaut';
+
+    /**
+     * Situations proposées par le filtre d'affichage.
+     *
+     * @var array<int, string>
+     */
+    public const SITUATIONS = ['defaut', 'a_jour', 'tous'];
+
     /**
      * Entités hors circuit de versement FNL (pas des postes comptables).
      *
@@ -58,6 +67,11 @@ class FnlRetenuesNonVerseesService
                     'poste_id' => 'Ce poste n\'est pas soumis au versement de la retenue FNL.',
                 ]);
             }
+        }
+
+        $situationFiltre = (string) $request->input('situation', self::SITUATION_DEFAUT);
+        if (!in_array($situationFiltre, self::SITUATIONS, true)) {
+            $situationFiltre = self::SITUATION_DEFAUT;
         }
 
         $postes = $this->postesConcernes($posteFiltre);
@@ -110,11 +124,18 @@ class FnlRetenuesNonVerseesService
             $lignesGroupe = [];
             foreach ($groupe as $poste) {
                 $manquants = [];
+                $etatMois = [];
                 $aUnRejet = false;
 
                 foreach ($periodes as $periode) {
                     $cle = $this->cleVersement((int) $poste->id, $periode['mois'], $periode['annee']);
+
                     if (isset($verses[$cle])) {
+                        $etatMois[] = [
+                            'libelle' => $periode['libelle'],
+                            'etat' => 'verse',
+                            'motif_rejet' => null,
+                        ];
                         continue;
                     }
 
@@ -122,6 +143,12 @@ class FnlRetenuesNonVerseesService
                     if ($rejete) {
                         $aUnRejet = true;
                     }
+
+                    $etatMois[] = [
+                        'libelle' => $periode['libelle'],
+                        'etat' => $rejete ? 'rejete' : 'manquant',
+                        'motif_rejet' => $rejete?->motif_rejet,
+                    ];
 
                     $manquants[] = [
                         'mois' => $periode['mois'],
@@ -134,6 +161,9 @@ class FnlRetenuesNonVerseesService
 
                 if ($manquants === []) {
                     $nbAJour++;
+                    if ($situationFiltre !== self::SITUATION_DEFAUT) {
+                        $lignesGroupe[] = $this->construireLigne($poste, $racine, $etatMois, count($periodes), 'a_jour');
+                    }
                     continue;
                 }
 
@@ -152,24 +182,9 @@ class FnlRetenuesNonVerseesService
                     default => $nbPartiel++,
                 };
 
-                $lignesGroupe[] = [
-                    'type' => 'ligne',
-                    'poste' => $poste,
-                    'poste_id' => (int) $poste->id,
-                    'libelle' => $poste->libelleAffiche(),
-                    'est_rp' => $poste->isRp(),
-                    'superieur' => $poste->isRp() ? ($poste->parent?->libelleAffiche() ?? $racine->libelleAffiche()) : $poste->libelleAffiche(),
-                    'mois_manquants' => $manquants,
-                    'mois_manquants_libelle' => collect($manquants)->pluck('libelle')->implode(', '),
-                    'nb_manquants' => count($manquants),
-                    'nb_attendus' => count($periodes),
-                    'situation' => $situation,
-                    'situation_libelle' => match ($situation) {
-                        'rejete' => 'Paiement rejeté',
-                        'aucun' => 'Non à jour',
-                        default => 'À jour',
-                    },
-                ];
+                if ($situationFiltre !== 'a_jour') {
+                    $lignesGroupe[] = $this->construireLigne($poste, $racine, $etatMois, count($periodes), $situation);
+                }
             }
 
             if ($lignesGroupe === []) {
@@ -188,7 +203,11 @@ class FnlRetenuesNonVerseesService
 
         $periodeLibelle = 'DU '.$dateDebut->format('d/m/Y').' AU '.$dateFin->format('d/m/Y');
         $moisCouvertsLibelle = collect($periodes)->pluck('libelle')->implode(', ');
-        $nomFichier = 'Retenues_FNL_non_versees_'.$dateDebut->format('Ymd').'_'.$dateFin->format('Ymd');
+        $nomFichier = 'Retenues_FNL_'.match ($situationFiltre) {
+            'a_jour' => 'a_jour',
+            'tous' => 'situation',
+            default => 'non_versees',
+        }.'_'.$dateDebut->format('Ymd').'_'.$dateFin->format('Ymd');
 
         return [
             'dateDebut' => $dateDebut->toDateString(),
@@ -200,6 +219,17 @@ class FnlRetenuesNonVerseesService
             'moisCouvertsLibelle' => $moisCouvertsLibelle,
             'nbMoisCouverts' => count($periodes),
             'posteFiltre' => $posteFiltre,
+            'situationFiltre' => $situationFiltre,
+            'titrePage' => match ($situationFiltre) {
+                'a_jour' => 'Retenues FNL — postes à jour',
+                'tous' => 'Retenues FNL — situation des versements',
+                default => 'Retenues FNL non versées',
+            },
+            'titreEtat' => match ($situationFiltre) {
+                'a_jour' => 'RETENUES FNL VERSÉES',
+                'tous' => 'RETENUES FNL — SITUATION DES VERSEMENTS',
+                default => 'RETENUES FNL NON VERSÉES',
+            },
             'postes' => $this->postesPourFiltres(),
             'lignes' => $lignes,
             'nbAttendus' => $nbAttendus,
@@ -303,6 +333,34 @@ class FnlRetenuesNonVerseesService
         }
 
         return $periodes;
+    }
+
+    /**
+     * @param  array<int, array{libelle:string, etat:string, motif_rejet:?string}>  $etatMois
+     * @return array<string, mixed>
+     */
+    private function construireLigne(Poste $poste, Poste $racine, array $etatMois, int $nbAttendus, string $situation): array
+    {
+        $nbVerses = count(array_filter($etatMois, fn ($m) => $m['etat'] === 'verse'));
+
+        return [
+            'type' => 'ligne',
+            'poste' => $poste,
+            'poste_id' => (int) $poste->id,
+            'libelle' => $poste->libelleAffiche(),
+            'est_rp' => $poste->isRp(),
+            'superieur' => $poste->isRp() ? ($poste->parent?->libelleAffiche() ?? $racine->libelleAffiche()) : $poste->libelleAffiche(),
+            'etat_mois' => $etatMois,
+            'nb_verses' => $nbVerses,
+            'nb_attendus' => $nbAttendus,
+            'situation' => $situation,
+            'situation_libelle' => match ($situation) {
+                'a_jour' => 'À jour',
+                'rejete' => 'Paiement rejeté',
+                'aucun' => 'Non à jour',
+                default => 'Versement partiel',
+            },
+        ];
     }
 
     /**
